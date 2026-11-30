@@ -13,10 +13,10 @@ Copy `.env.example` to `.env.local`. The sales switch defaults to off. The purch
 ## Staging deploy on Namecheap
 
 1. Keep the existing WordPress document root untouched. Create a separate subdomain such as `preview.templatelover.com` with its own document root and SSL certificate.
-2. Run `npm ci && npm run build`. Upload `server.js`, `package.json` and the complete `dist/` folder to a separate application root outside `public_html`.
-3. In cPanel **Setup Node.js App**, choose Node.js 24, Production mode, that application root, the preview subdomain URL, and `server.js` as startup file. No server-side NPM dependencies are needed for the prebuilt staging archive.
+2. The repository includes a compiled `dist/` snapshot for Git deployment. Clone the private GitHub repository with cPanel **Git Version Control** into a new application root such as `/home/aminuxri/templatelover-preview-app`, outside `public_html`. Use a read-only GitHub deploy key for this repository.
+3. In cPanel **Setup Node.js App**, choose Node.js 24, Production mode, that application root, the preview subdomain URL, and `server.js` as startup file. The compiled server has no runtime dependencies; if cPanel requests NPM install, it can use the included package file.
 4. Verify HTTPS, mobile layout, all images, FAQ, privacy links, console, checkout disabled state, and 404s. The staging build has `noindex,nofollow` and robots `Disallow: /`.
-5. For production only, once payment and delivery are tested, replace the preview legal pages with accurate final policies and support contact; enable the sales flag, insert the approved checkout URL, remove noindex in HTML, server headers and robots, restore sitemap, and update canonical/OG URLs to the actual production URL. Build and deploy again.
+5. On future updates, rebuild locally, commit source and the compiled `dist/` files, pull in cPanel, and restart the Node app. For production only, once payment and delivery are tested, replace the preview legal pages with accurate final policies and support contact; enable the sales flag, insert the approved checkout URL, remove noindex in HTML, server headers and robots, restore sitemap, and update canonical/OG URLs to the actual production URL. Build and deploy again.
 
 ## Product & delivery boundaries
 

@@ -14,7 +14,7 @@ The original files were not edited. Etsy listing language indicates resale/bundl
 
 - Implemented responsive English landing page at the requested $24.99 one-time price. Illustrative mockups are labeled, and three real planner screenshots appear in the gallery. No fabricated testimonials or outcome claims.
 - Created original brand SVG, favicon, OG image, lifestyle illustration and quick-start PDF draft.
-- Build and lint passed. Node.js 24 staging server added. Payment URL and analytics IDs are unset; `VITE_SALES_ENABLED=false` keeps checkout disabled. Draft legal pages and staging robots are noindex.
+- Build and lint passed. Node.js 24 staging server added; compiled `dist/` snapshot included in Git for cPanel cloning. Payment URL and analytics IDs are unset; `VITE_SALES_ENABLED=false` keeps checkout disabled. Draft legal pages and staging robots are noindex.
 - Existing `templatelover.com` is a WordPress store. Do not replace it or assume its existing checkout configuration is usable.
 
 ## Remaining before sales
