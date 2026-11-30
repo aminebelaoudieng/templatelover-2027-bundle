@@ -20,6 +20,6 @@ Copy `.env.example` to `.env.local`. The sales switch defaults to off. The purch
 
 ## Product & delivery boundaries
 
-The page displays original illustrative layouts labeled as such, plus real screenshots of the commercial working copies. The three Google Sheets and PDF guide live separately from this repository; the landing page does not expose their links. Master files must be shared as view-only or `/copy` and delivered only after verified payment. Do not attach the prelaunch PDF to a live product: its links are currently private and its support/terms wording is incomplete.
+The hero, product cards, interactive preview and gallery display real screenshots from the commercial working copies, with sample entries. Visitors can enlarge each screenshot and view it at its native size. The optional Loom walkthrough is displayed only when `VITE_LOOM_VIDEO_URL` contains an approved Loom share/embed URL at build time; its player loads on click. The three Google Sheets and PDF guide live separately from this repository; the landing page does not expose their links. Master files must be shared as view-only or `/copy` and delivered only after verified payment. Do not attach the prelaunch PDF to a live product: its links are currently private and its support/terms wording is incomplete.
 
 `PROJECT_STATUS.md` records completed checks and launch blockers. The existing live WordPress store on `templatelover.com` is independent from this page.
