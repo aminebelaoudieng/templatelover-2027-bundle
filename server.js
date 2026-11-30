@@ -41,6 +41,9 @@ export const server = http.createServer((req, res) => {
 })
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const port = Number(process.env.PORT || 3000)
-  server.listen(port, '0.0.0.0', () => console.log(`TemplateLover preview listening on ${port}`))
+  const setting = process.env.PORT || '3000'
+  const port = /^\d+$/.test(setting) ? Number(setting) : setting
+  const announce = () => console.log('TemplateLover preview listening')
+  if (typeof port === 'number') server.listen(port, '0.0.0.0', announce)
+  else server.listen(port, announce)
 }
