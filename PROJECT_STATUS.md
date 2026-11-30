@@ -15,6 +15,8 @@ The original files were not edited. Etsy listing language indicates resale/bundl
 - Implemented responsive English landing page at the requested $24.99 one-time price. Real product screenshots now appear in the hero, cards, interactive preview and five-image gallery, each enlarging on click. Loom embed is prepared for an actual recording URL. No fabricated testimonials or outcome claims.
 - Created original brand SVG, favicon, OG image, lifestyle illustration and quick-start PDF draft.
 - Build and lint passed. Node.js 24 staging server added; compiled `dist/` snapshot included in Git for cPanel cloning. Payment URL and analytics IDs are unset; `VITE_SALES_ENABLED=false` keeps checkout disabled. Draft legal pages and staging robots are noindex.
+- GitHub source and deploy-only repositories are synced. The Git-connected Vercel preview is live at `https://templatelover-2027-preview.vercel.app/` and has been checked on desktop and mobile, including the enlarged screenshot view.
+- The Loom library is accessible, but no product recording has been made yet. A genuine screen recording and its share URL are needed before the prepared video section is built into the page.
 - Existing `templatelover.com` is a WordPress store. Do not replace it or assume its existing checkout configuration is usable.
 
 ## Remaining before sales
@@ -23,4 +25,4 @@ The original files were not edited. Etsy listing language indicates resale/bundl
 2. Select a payment processor that accepts resale of PLR templates and works with the actual seller entity. Lemon Squeezy and Gumroad state restrictions against PLR resale; neither is configured here. Confirm processor acceptance in writing where unclear.
 3. Configure product, checkout, automatic delivery and an end-to-end test transaction. Finish the PDF with support and final purchase terms.
 4. Replace draft privacy, terms and refunds pages with accurate entity, processor, contact, data and policy details.
-5. Reconnect Namecheap/cPanel to deploy a separate staging site, test it on mobile and desktop, and only then plan production placement alongside the WordPress store.
+5. After the user's approval of the Vercel preview, deploy the Git build to the isolated Namecheap/cPanel staging subdomain; then plan production placement alongside the existing WordPress store.
