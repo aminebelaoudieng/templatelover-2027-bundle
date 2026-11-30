@@ -75,3 +75,5 @@
  .product-screen-scroll img,.extra-scroll img{width:900px;max-width:none}.screen-caption{font-size:9px}
  .extra-screen{padding:15px}.extra-heading{align-items:start}.extra-heading h3{font-size:23px}.extra-heading button{font-size:10px;white-space:nowrap}
 }
+.mobile-pan-hint{display:none}
+@media(max-width:760px){.mobile-pan-hint{display:inline}.hero-preview-bar{align-items:start}.hero-preview-bar>span{max-width:50%;line-height:1.5}.hero-preview-bar button{text-align:right}}
