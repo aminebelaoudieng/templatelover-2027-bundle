@@ -1,0 +1,26 @@
+# Project status — 30 November 2026
+
+## Products
+
+| Product | Confirmed in working copy | Changes | Launch status |
+| --- | --- | --- | --- |
+| Budget & Finance | Native Google Sheet converted from the purchased Excel, budget versus actual, income, bills, expenses, savings and debt, overview charts | Date range set to January 2027; sample paycheck entered; overview recalculates to $2,000 left after $500 sample expenses | Minor fixes: final access permissions and delivery |
+| Habits & Goals | Year selector, 12 monthly tabs, goal and checkbox tracking | All month selectors set to 2027; personal test labels and January checkboxes sanitized | Minor fixes: final access permissions and delivery |
+| Fitness & Wellness | Dashboard, weight, calorie, workout, habit, meal, groceries, measurements and picture tabs | Start and goal dates set to 2027 | Minor fixes: old example log dates remain in some tabs; review what customers first see |
+
+The original files were not edited. Etsy listing language indicates resale/bundle terms, but the individual purchase license documents were not examined at the user's direction. Do not describe exact license terms as verified.
+
+## Site
+
+- Implemented responsive English landing page at the requested $24.99 one-time price. Illustrative mockups are labeled, and three real planner screenshots appear in the gallery. No fabricated testimonials or outcome claims.
+- Created original brand SVG, favicon, OG image, lifestyle illustration and quick-start PDF draft.
+- Build and lint passed. Payment URL and analytics IDs are unset; `VITE_SALES_ENABLED=false` keeps checkout disabled. Draft legal pages and staging robots are noindex.
+- Existing `templatelover.com` is a WordPress store. Do not replace it or assume its existing checkout configuration is usable.
+
+## Remaining before sales
+
+1. Review the fitness sample data and final planner permissions; test the `/copy` links from a logged-out account.
+2. Select a payment processor that accepts resale of PLR templates and works with the actual seller entity. Lemon Squeezy and Gumroad state restrictions against PLR resale; neither is configured here. Confirm processor acceptance in writing where unclear.
+3. Configure product, checkout, automatic delivery and an end-to-end test transaction. Finish the PDF with support and final purchase terms.
+4. Replace draft privacy, terms and refunds pages with accurate entity, processor, contact, data and policy details.
+5. Reconnect Namecheap/cPanel to deploy a separate staging site, test it on mobile and desktop, and only then plan production placement alongside the WordPress store.
