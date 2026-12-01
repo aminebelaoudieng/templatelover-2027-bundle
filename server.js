@@ -18,6 +18,9 @@ export const server = http.createServer(async (req, res) => {
   catch { res.writeHead(400).end(); return }
   if (await handleCommerce(req,res,pathname)) return
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }).end(); return }
+  const legacy = {'/admin.html':'/admin','/checkout.html':'/checkout','/order.html':'/order'}[pathname]
+  if (legacy) { res.writeHead(308, { Location: legacy, 'Cache-Control': 'no-store' }).end(); return }
+  if (/^\/(admin|checkout|order)(\/|$)/.test(pathname)) pathname = '/index.html'
   if (pathname.split('/').some(part => part.startsWith('.') || part === '..')) {
     res.writeHead(404).end(); return
   }

@@ -44,3 +44,6 @@ Scoped CSS-only update: natural image dimensions without oversized fixed white f
 
 ## Commerce foundation
 Checkout, order status, protected test download, authenticated Node SQLite test-order admin and analytics added. Preview is browser-only demo; payment and actual guide/email delivery pending. JS syntax checks passed; full runtime tests pending.
+
+## React back-office V2
+Created routed React checkout, order page and sidebar admin (overview, orders/detail, customers, analytics, products, settings). Preserved test-only backend and public funnel, replaced legacy .html pages with redirects. Browser-only demo on preview; server mode requires admin auth. JS syntax checked; source npm build, browser and cPanel runtime QA pending.
