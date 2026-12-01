@@ -38,3 +38,6 @@ Expanded three product sections using owner-supplied descriptions and images. Ex
 
 ## Gallery and trust update
 Added shared interactive product gallery (official/default image first, thumbnails, previous/next and keyboard navigation, existing enlarge dialog), alternating desktop layout (text/image, image/text, text/image) and responsive stacked layout. Existing image files and $24.99 price unchanged. Current inventory: 2 Habit images, 2 Fitness images, 1 Budget image (arrows disabled until another image is added). Added accurate format, payment and delivery information near CTA and Excel FAQ. No false social proof or live payment claims. Source and static preview updated; JS syntax validated; browser QA and fresh npm build remain pending.
+
+## Product section visual refinement
+Scoped CSS-only update: natural image dimensions without oversized fixed white frames, centered compact thumbnail controls, single-image controls hidden until additional images are added, tighter headings and feature cards, consistent desktop and mobile spacing. All product content, price, image sources and checkout behavior unchanged. Browser visual verification remains pending.
