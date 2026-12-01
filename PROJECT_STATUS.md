@@ -47,3 +47,5 @@ Checkout, order status, protected test download, authenticated Node SQLite test-
 
 ## React back-office V2
 Created routed React checkout, order page and sidebar admin (overview, orders/detail, customers, analytics, products, settings). Preserved test-only backend and public funnel, replaced legacy .html pages with redirects. Browser-only demo on preview; server mode requires admin auth. JS syntax checked; source npm build, browser and cPanel runtime QA pending.
+
+Stripe test Checkout adapter and signed webhook added; sandbox credentials and runtime verification pending. No live payments enabled.
