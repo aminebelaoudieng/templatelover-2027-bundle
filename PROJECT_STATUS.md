@@ -32,3 +32,6 @@ The original files were not edited. Etsy listing language indicates resale/bundl
 - Reorganized hero and feature sections around the actual three planners and five existing screenshot assets. Removed decorative quote and lifestyle sections; added product navigation, detailed feature inventories, repeated offer links and a mobile offer bar. Price remains $24.99 USD. Checkout stays disabled unless explicitly configured.
 - Existing screenshots are still the source of truth; new high-resolution marketing visuals and demo recording remain pending. No fabricated charts, testimonials or checkout claims.
 - Updated source and the checked-in staging snapshot together (snapshot JS syntax checked; a fresh npm build/lint and browser QA are still required before production).
+
+## Funnel update — 1 December 2026
+Expanded three product sections using owner-supplied descriptions and images. Existing screenshot files are unchanged. Price $24.99 and checkout gate retained. No PLR sales language or unverified seller social proof. Additional habit features should be checked against final commercial sheet before sales. JS syntax checked; fresh npm build and visual QA remain pending. Synchronize the separate Vercel preview repository.
