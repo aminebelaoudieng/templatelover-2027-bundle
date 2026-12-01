@@ -1,14 +1,20 @@
 import { DatabaseSync } from 'node:sqlite'
-import { randomBytes, createHash, createHmac, timingSafeEqual } from 'node:crypto'
+import { randomBytes, createHash, createHmac, timingSafeEqual, scryptSync } from 'node:crypto'
 import { mkdirSync, chmodSync, readFileSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const origin=process.env.COMMERCE_ORIGIN||'', password=process.env.COMMERCE_ADMIN_PASSWORD||''
+const origin=process.env.COMMERCE_ORIGIN||''
+const adminEmail=(process.env.COMMERCE_ADMIN_EMAIL||'').trim().toLowerCase()
+const adminHash=process.env.COMMERCE_ADMIN_PASSWORD_HASH||''
+const credential=adminHash.match(/^scrypt\$([a-f0-9]{32})\$([a-f0-9]{128})$/)
+const localHttp=process.env.COMMERCE_COOKIE_SECURE==='false' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+const validOrigin=/^https:\/\/[^/?#]+$/.test(origin)||localHttp
+const authReady=validOrigin && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(adminEmail) && !!credential
 const stripeKey=process.env.STRIPE_SECRET_KEY||'', webhookSecret=process.env.STRIPE_WEBHOOK_SECRET||''
 const useStripe=process.env.COMMERCE_PROVIDER!=='manual'
 const stripeReady=/^(sk|rk)_test_/.test(stripeKey)&&webhookSecret.startsWith('whsec_')&&/^https:\/\/[^/]+$/.test(origin)
-const enabled=process.env.COMMERCE_TEST_MODE==='true' && password.length>=16 && !!origin && (!useStripe||stripeReady)
+const enabled=process.env.COMMERCE_TEST_MODE==='true' && authReady && (!useStripe||stripeReady)
 const root=fileURLToPath(new URL('.',import.meta.url)), data=resolve(process.env.COMMERCE_DATA_DIR||resolve(root,'.commerce-data')), dist=resolve(root,'dist')
 const hash=x=>createHash('sha256').update(x).digest('hex'), token=()=>randomBytes(32).toString('base64url')
 let db
@@ -17,7 +23,7 @@ function database(){
  if(data===dist||data.startsWith(dist+sep)||dist.startsWith(data+sep))throw Error('Invalid private data path')
  mkdirSync(data,{recursive:true,mode:0o700});chmodSync(data,0o700)
  db=new DatabaseSync(resolve(data,'orders.sqlite'));chmodSync(resolve(data,'orders.sqlite'),0o600)
- db.exec("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, access_hash TEXT NOT NULL, customer TEXT NOT NULL,email TEXT NOT NULL,amount INTEGER NOT NULL,currency TEXT NOT NULL,provider TEXT NOT NULL,status TEXT NOT NULL,is_test INTEGER NOT NULL,created_at TEXT NOT NULL,paid_at TEXT,downloads INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS stripe_sessions(order_id TEXT PRIMARY KEY,session_id TEXT UNIQUE NOT NULL);")
+ db.exec("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, access_hash TEXT NOT NULL, customer TEXT NOT NULL,email TEXT NOT NULL,amount INTEGER NOT NULL,currency TEXT NOT NULL,provider TEXT NOT NULL,status TEXT NOT NULL,is_test INTEGER NOT NULL,created_at TEXT NOT NULL,paid_at TEXT,downloads INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS stripe_sessions(order_id TEXT PRIMARY KEY,session_id TEXT UNIQUE NOT NULL); CREATE TABLE IF NOT EXISTS login_limits(key TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires INTEGER NOT NULL);")
  return db
 }
 const limits=new Map()
@@ -25,8 +31,31 @@ function allow(key,max,ms){const now=Date.now();if(limits.size>5000)for(const [k
 function json(res,code,body,extra={}){res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow',...extra});res.end(JSON.stringify(body))}
 async function body(req){if(!(req.headers['content-type']||'').startsWith('application/json'))throw Object.assign(Error('JSON required'),{status:415});let chunks=[],n=0;for await(const b of req){n+=b.length;if(n>8192)throw Object.assign(Error('Request too large'),{status:413});chunks.push(b)}try{return JSON.parse(Buffer.concat(chunks).toString())}catch{throw Object.assign(Error('Invalid JSON'),{status:400})}}
 const session=req=>(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('tl_admin='))?.slice(9)
-const cookie=(v,age)=>'tl_admin='+v+'; Path=/api/commerce; HttpOnly; SameSite=Strict; Max-Age='+age+(process.env.COMMERCE_COOKIE_SECURE==='false'?'':'; Secure')
-function authorized(req){const v=session(req);return !!(v&&v.length===43&&database().prepare('SELECT 1 FROM sessions WHERE token_hash=? AND expires>?').get(hash(v),Date.now()))}
+const cookie=(v,age)=>'tl_admin='+v+'; Path=/api/commerce; HttpOnly; SameSite=Strict; Max-Age='+age+(localHttp?'':'; Secure')
+const sessionHash=v=>hash(adminEmail+'\0'+adminHash+'\0'+v)
+function authorized(req){const v=session(req);return !!(authReady&&v&&v.length===43&&database().prepare('SELECT 1 FROM sessions WHERE token_hash=? AND expires>?').get(sessionHash(v),Date.now()))}
+// A shared persistent cap protects across Passenger workers and process restarts.
+function reserveLogin(){
+ const d=database(),now=Date.now()
+ d.exec('BEGIN IMMEDIATE')
+ try{
+  d.prepare('DELETE FROM login_limits WHERE expires<=?').run(now)
+  const r=d.prepare('SELECT attempts FROM login_limits WHERE key=?').get('admin')
+  if(r&&r.attempts>=8){d.exec('COMMIT');return false}
+  d.prepare('INSERT INTO login_limits VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET attempts=attempts+1').run('admin',1,now+900000)
+  d.exec('COMMIT');return true
+ }catch(e){d.exec('ROLLBACK');throw e}
+}
+function checkPassword(value){
+ if(!credential||typeof value!=='string'||value.length>512)return false
+ const actual=scryptSync(value,Buffer.from(credential[1],'hex'),64)
+ return timingSafeEqual(actual,Buffer.from(credential[2],'hex'))
+}
+export function commerceHealth(){
+ if(!authReady)return {ok:false,auth:'not-configured',checkout:'disabled'}
+ try{database().prepare('SELECT 1').get();return {ok:true,auth:'ready',checkout:enabled?(useStripe?'stripe-test':'manual-test'):'disabled'}}
+ catch{return {ok:false,auth:'storage-unavailable',checkout:'disabled'}}
+}
 
 async function stripeApi(path,fields,idempotency){
  const headers={Authorization:'Bearer '+stripeKey}
@@ -82,8 +111,9 @@ export async function handleCommerce(req,res,pathname){
  if(!pathname.startsWith('/api/commerce/'))return false
  const p=pathname.slice('/api/commerce'.length),m=req.method,reply=(code,value,headers)=>{json(res,code,value,headers);return true}
  try{
- if(p==='/config'&&m==='GET')return reply(200,{mode:enabled?(useStripe?'stripe':'test'):'disabled',provider:useStripe?'stripe':'manual',price:2499,currency:'USD'})
- if(!enabled)return reply(503,{error:'Checkout is not open. Test mode is not configured.'})
+ if(p==='/config'&&m==='GET')return reply(200,{mode:enabled?(useStripe?'stripe':'test'):authReady?'admin-only':'disabled',provider:useStripe?'stripe':'manual',price:2499,currency:'USD'})
+ if(!enabled&&!p.startsWith('/admin/'))return reply(503,{error:'Checkout is not open. Test mode is not configured.'})
+ if(p.startsWith('/admin/')&&!authReady)return reply(503,{error:'Administrator access is not configured.'})
  if(p==='/stripe/webhook'&&m==='POST'){if(!useStripe)return reply(404,{error:'Not found'});await stripeEvent(req);return reply(200,{received:true})}
  if(m!=='GET'&&req.headers.origin!==origin)return reply(403,{error:'Origin not allowed'})
  if(p==='/orders'&&m==='POST'){
@@ -106,16 +136,17 @@ export async function handleCommerce(req,res,pathname){
   res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':pdf.length,'Content-Disposition':'attachment; filename="TemplateLover-TEST-guide.pdf"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(pdf);return true
  }
  if(p==='/admin/login'&&m==='POST'){
-  if(!allow('login:'+req.socket.remoteAddress,6,900000))return reply(429,{error:'Too many attempts'})
-  const v=await body(req),guess=typeof v?.password==='string'?v.password:''
-  if(!timingSafeEqual(Buffer.from(hash(guess),'hex'),Buffer.from(hash(password),'hex')))return reply(401,{error:'Invalid credentials'})
-  const t=token();database().prepare('DELETE FROM sessions WHERE expires<=?').run(Date.now());database().prepare('INSERT INTO sessions VALUES(?,?)').run(hash(t),Date.now()+28800000)
+  if(!reserveLogin())return reply(429,{error:'Too many attempts. Try again in 15 minutes.'})
+  const v=await body(req),guess=typeof v?.password==='string'?v.password:'', email=typeof v?.email==='string'?v.email.trim().toLowerCase():''
+  const valid=checkPassword(guess)
+  if(!valid||email!==adminEmail)return reply(401,{error:'Invalid credentials'})
+  const t=token();database().prepare('DELETE FROM login_limits WHERE key=?').run('admin');database().prepare('DELETE FROM sessions WHERE expires<=?').run(Date.now());const old=session(req);if(old)database().prepare('DELETE FROM sessions WHERE token_hash=?').run(sessionHash(old));database().prepare('INSERT INTO sessions VALUES(?,?)').run(sessionHash(t),Date.now()+28800000)
   return reply(200,{ok:true},{'Set-Cookie':cookie(t,28800)})
  }
  if(p.startsWith('/admin/')){
   if(!authorized(req))return reply(401,{error:'Sign in required'})
   if(p==='/admin/session'&&m==='GET')return reply(200,{ok:true})
-  if(p==='/admin/logout'&&m==='POST'){database().prepare('DELETE FROM sessions WHERE token_hash=?').run(hash(session(req)));return reply(200,{ok:true},{'Set-Cookie':cookie('',0)})}
+  if(p==='/admin/logout'&&m==='POST'){database().prepare('DELETE FROM sessions WHERE token_hash=?').run(sessionHash(session(req)));return reply(200,{ok:true},{'Set-Cookie':cookie('',0)})}
   if(p==='/admin/orders'&&m==='GET')return reply(200,{orders:database().prepare('SELECT id,customer,email,amount,currency,provider,status,is_test,created_at,paid_at,downloads FROM orders ORDER BY created_at DESC').all()})
   const match=p.match(/^\/admin\/orders\/(TL-T-[A-F0-9]{16})\/status$/)
   if(match&&m==='POST'){

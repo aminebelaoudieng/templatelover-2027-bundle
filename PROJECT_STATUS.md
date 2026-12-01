@@ -49,3 +49,6 @@ Checkout, order status, protected test download, authenticated Node SQLite test-
 Created routed React checkout, order page and sidebar admin (overview, orders/detail, customers, analytics, products, settings). Preserved test-only backend and public funnel, replaced legacy .html pages with redirects. Browser-only demo on preview; server mode requires admin auth. JS syntax checked; source npm build, browser and cPanel runtime QA pending.
 
 Stripe test Checkout adapter and signed webhook added; sandbox credentials and runtime verification pending. No live payments enabled.
+
+## cPanel preparation and admin hardening
+Scrypt email/password login, persistent rate limit, credential-bound hashed sessions, admin-only mode, startup app.cjs, health endpoint, preflight and auth integration test added. Syntax checked. Runtime/cPanel verification still required. Public demo not for deployment.

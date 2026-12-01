@@ -33,3 +33,6 @@ Clean paths: /checkout, /order/:id, /admin, /admin/orders, /admin/orders/:id, /a
 
 ## Stripe Checkout (test only)
 Configure COMMERCE_TEST_MODE=true, COMMERCE_PROVIDER=stripe, COMMERCE_ORIGIN=https://your-node-domain (no trailing slash), COMMERCE_ADMIN_PASSWORD (16+ chars), STRIPE_SECRET_KEY (test only) and STRIPE_WEBHOOK_SECRET in the private Node environment. Register POST /api/commerce/stripe/webhook in same sandbox for checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, checkout.session.expired and charge.refunded (snapshot events). Fixed USD 24.99, hosted card checkout, signed raw payload verification, repeat-safe state transitions; full refund revokes download. Only sample PDF. Partial refunds, disputes, recovery email, commercial PDF and live sales remain unsupported. Preview remains browser-only demo. Use fictional @example.com addresses. Never commit keys; no live keys accepted.
+
+## Current cPanel deployment and administrator setup
+Follow [DEPLOY_CPANEL.md](DEPLOY_CPANEL.md). It supersedes earlier password and startup instructions: use app.cjs and COMMERCE_ADMIN_EMAIL + COMMERCE_ADMIN_PASSWORD_HASH. Authentication independent of checkout. Run node --test tests/admin.test.mjs on Node 24.

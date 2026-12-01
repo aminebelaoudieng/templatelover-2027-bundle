@@ -1,5 +1,5 @@
 import http from 'node:http'
-import { handleCommerce } from './commerce-server.js'
+import { handleCommerce, commerceHealth } from './commerce-server.js'
 import { createReadStream, statSync } from 'node:fs'
 import { dirname, extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,6 +16,7 @@ export const server = http.createServer(async (req, res) => {
   let pathname
   try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname) }
   catch { res.writeHead(400).end(); return }
+  if (pathname === '/healthz' && req.method === 'GET') { const h=commerceHealth(); res.writeHead(h.ok?200:503, {'Content-Type':'application/json','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'}).end(JSON.stringify(h)); return }
   if (await handleCommerce(req,res,pathname)) return
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }).end(); return }
   const legacy = {'/admin.html':'/admin','/checkout.html':'/checkout','/order.html':'/order'}[pathname]
@@ -33,7 +34,9 @@ export const server = http.createServer(async (req, res) => {
     'Content-Type': mime[extname(target)] || 'application/octet-stream',
     'Content-Length': stat.size,
     'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Referrer-Policy': 'no-referrer',
+    'X-Frame-Options': 'DENY',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
     'X-Robots-Tag': 'noindex, nofollow',
     'Cache-Control': pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
   }
@@ -42,10 +45,12 @@ export const server = http.createServer(async (req, res) => {
   else createReadStream(target).pipe(res)
 })
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+export function start() {
   const setting = process.env.PORT || '3000'
   const port = /^\d+$/.test(setting) ? Number(setting) : setting
   const announce = () => console.log('TemplateLover preview listening')
   if (typeof port === 'number') server.listen(port, '0.0.0.0', announce)
   else server.listen(port, announce)
 }
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) start()
