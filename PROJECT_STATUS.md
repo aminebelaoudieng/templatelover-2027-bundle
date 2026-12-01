@@ -35,3 +35,6 @@ The original files were not edited. Etsy listing language indicates resale/bundl
 
 ## Funnel update — 1 December 2026
 Expanded three product sections using owner-supplied descriptions and images. Existing screenshot files are unchanged. Price $24.99 and checkout gate retained. No PLR sales language or unverified seller social proof. Additional habit features should be checked against final commercial sheet before sales. JS syntax checked; fresh npm build and visual QA remain pending. Synchronize the separate Vercel preview repository.
+
+## Gallery and trust update
+Added shared interactive product gallery (official/default image first, thumbnails, previous/next and keyboard navigation, existing enlarge dialog), alternating desktop layout (text/image, image/text, text/image) and responsive stacked layout. Existing image files and $24.99 price unchanged. Current inventory: 2 Habit images, 2 Fitness images, 1 Budget image (arrows disabled until another image is added). Added accurate format, payment and delivery information near CTA and Excel FAQ. No false social proof or live payment claims. Source and static preview updated; JS syntax validated; browser QA and fresh npm build remain pending.
