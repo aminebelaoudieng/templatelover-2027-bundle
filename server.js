@@ -1,4 +1,5 @@
 import http from 'node:http'
+import { handleCommerce } from './commerce-server.js'
 import { createReadStream, statSync } from 'node:fs'
 import { dirname, extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,17 +9,15 @@ const mime = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon',
-  '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8',
+  '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8',
 }
 
-export const server = http.createServer((req, res) => {
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    res.writeHead(405, { Allow: 'GET, HEAD' }).end()
-    return
-  }
+export const server = http.createServer(async (req, res) => {
   let pathname
   try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname) }
   catch { res.writeHead(400).end(); return }
+  if (await handleCommerce(req,res,pathname)) return
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }).end(); return }
   if (pathname.split('/').some(part => part.startsWith('.') || part === '..')) {
     res.writeHead(404).end(); return
   }

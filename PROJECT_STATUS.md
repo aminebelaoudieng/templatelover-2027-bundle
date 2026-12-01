@@ -41,3 +41,6 @@ Added shared interactive product gallery (official/default image first, thumbnai
 
 ## Product section visual refinement
 Scoped CSS-only update: natural image dimensions without oversized fixed white frames, centered compact thumbnail controls, single-image controls hidden until additional images are added, tighter headings and feature cards, consistent desktop and mobile spacing. All product content, price, image sources and checkout behavior unchanged. Browser visual verification remains pending.
+
+## Commerce foundation
+Checkout, order status, protected test download, authenticated Node SQLite test-order admin and analytics added. Preview is browser-only demo; payment and actual guide/email delivery pending. JS syntax checks passed; full runtime tests pending.
