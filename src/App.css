@@ -67,3 +67,11 @@
 @media(max-width:1100px) and (min-width:901px){.funnel-product .funnel-product-grid{column-gap:24px}.funnel-product .funnel-feature-grid{gap:9px 10px}.funnel-product .funnel-product-content{padding:16px}}
 @media(max-width:900px){.funnel-product{padding:36px 0}.funnel-product .funnel-product-grid,.funnel-product.fitness .funnel-product-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"heading" "gallery" "content";grid-template-rows:auto;gap:18px}.funnel-product .product-gallery{align-self:start}.funnel-product .gallery-picture img{max-height:420px}.funnel-product .funnel-product-heading h2{font-size:clamp(30px,5vw,40px);text-wrap:initial}.funnel-product .funnel-feature-grid{gap:10px 15px}.funnel-product .funnel-product-bottom{margin-top:20px}}
 @media(max-width:600px){.funnel-product{padding:30px 0}.funnel-product .funnel-product-heading h2{font-size:32px}.funnel-product .funnel-product-heading p{font-size:14px}.funnel-product .funnel-product-content{padding:16px}.funnel-product .funnel-feature-grid{grid-template-columns:1fr;gap:9px}.funnel-product .funnel-feature h3{font-size:14px}.funnel-product .funnel-feature p{font-size:13px}.funnel-product .gallery-main .screen-caption{padding:10px;font-size:11px;gap:5px}.funnel-product .gallery-thumb{flex-basis:94px}.funnel-product .gallery-thumb img{height:46px}.funnel-product .gallery-arrow{width:36px;height:40px}.funnel-product .funnel-product-bottom .button{width:100%}}
+
+/* Product gallery: display original aspect ratio edge to edge, without letterboxing. */
+.funnel-product .product-gallery{align-self:start}
+.funnel-product .gallery-main{width:100%;max-width:100%;align-self:stretch;padding:0;overflow:hidden}
+.funnel-product .gallery-picture{display:block;width:100%;height:auto;aspect-ratio:auto;padding:0;background:transparent;overflow:hidden}
+.funnel-product .gallery-picture img{display:block;width:100%;max-width:100%;height:auto;max-height:none;aspect-ratio:auto;object-fit:contain;margin:0}
+.funnel-product .gallery-thumb img{display:block;width:100%;height:auto;max-height:none;aspect-ratio:auto;object-fit:contain;background:transparent}
+.funnel-product .gallery-thumbs{align-items:flex-start}
