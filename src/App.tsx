@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowUpRight, CalendarDays, Check, ChevronDown, CircleDollarSign, Download, Heart, Leaf, LockKeyhole, Menu, Sparkles, TrendingUp, X } from 'lucide-react'
 import './App.css'
 
-const checkout = import.meta.env.VITE_SALES_ENABLED === 'true' ? import.meta.env.VITE_CHECKOUT_URL?.trim() || '' : ''
+const checkout = import.meta.env.VITE_SALES_ENABLED === 'true' ? (import.meta.env.VITE_HOTMART_ENABLED === 'true' ? '/checkout' : import.meta.env.VITE_CHECKOUT_URL?.trim() || '') : ''
 const ga = import.meta.env.VITE_GA4_ID?.trim() || ''
 const pixel = import.meta.env.VITE_META_PIXEL_ID?.trim() || ''
 type Planner = 'budget' | 'habits' | 'fitness'

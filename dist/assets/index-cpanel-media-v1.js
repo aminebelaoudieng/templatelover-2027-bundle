@@ -93,11 +93,57 @@ function Admin({mode}){
  else content=el('div',{className:'tl-stack'},metrics(),chart(),table(dated.slice(0,5),true));
  return el('div',{className:'tl-admin'},el('aside',{className:'tl-sidebar'+(menu?' open':'')},el('a',{className:'tl-wordmark',href:'/'},'template',el('em',null,'lover'),'.'),el('div',{className:'tl-sidebar-sub'},'STORE MANAGEMENT'),el('nav',{'aria-label':'Administration'},nav.map(([id,label,href])=>el('a',{key:id,href,className:tab===id?'active':'',onClick:e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();navigate(href)}},'aria-current':tab===id?'page':undefined},el(Icon,{name:id}),label))),el('div',{className:'tl-sidebar-bottom'},el('a',{href:'/'},el(Icon,{name:'arrow'}),'View store'),['test','stripe','admin-only'].includes(mode)?btn('Sign out',logout):el('small',null,'Demo environment'))),el('main',{className:'tl-admin-main'},el('header',{className:'tl-topbar'},btn('☰',()=>setMenu(!menu),'tl-menu'),el('span',{className:'tl-breadcrumb'},'TemplateLover / '+heading),el('span',{className:'tl-mode'},mode==='demo'?'BROWSER DEMO':'SERVER TEST'),el('span',{className:'tl-avatar','aria-label':'Store admin'},'TL')),el('div',{className:'tl-admin-content'},el('div',{className:'tl-page-head'},el('div',null,el('h1',null,heading),el('p',{className:'tl-muted'},'Manage your digital product business. '+(mode==='demo'?'Local test data only.':'Server test data only.'))),el('div',{className:'tl-actions'},el('select',{'aria-label':'Date range',value:period,onChange:e=>setPeriod(e.target.value)},el('option',{value:'7'},'Last 7 days'),el('option',{value:'30'},'Last 30 days'),el('option',{value:'all'},'All time')),btn(loading?'Refreshing…':'Refresh',refresh,'secondary',loading),link('New test order','/checkout','primary'))),notice(error),content,el('footer',{className:'tl-admin-footer'},'TemplateLover · Test environment · Real revenue $0.00'))))
 }
+
+let hotmartScriptPromise;
+function loadHotmartScript(){
+ if(window.checkoutElements?.init)return Promise.resolve(window.checkoutElements);
+ if(hotmartScriptPromise)return hotmartScriptPromise;
+ hotmartScriptPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.src='https://checkout.hotmart.com/lib/hotmart-checkout-elements.js';
+  script.async=true;
+  const timer=setTimeout(()=>{script.remove();reject(Error('Hotmart did not respond. Please try again.'))},18000);
+  script.onload=()=>{clearTimeout(timer);if(window.checkoutElements?.init)resolve(window.checkoutElements);else reject(Error('Hotmart checkout could not initialize.'))};
+  script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error('Hotmart checkout could not load.'))};
+  document.head.appendChild(script);
+ }).catch(e=>{hotmartScriptPromise=undefined;throw e});
+ return hotmartScriptPromise;
+}
+function HotmartCheckout({preview}){
+ const [requested,setRequested]=useState(!preview),[error,setError]=useState(''),[attempt,setAttempt]=useState(0),[loading,setLoading]=useState(false);
+ useEffect(()=>{
+  if(!requested)return;
+  let active=true;
+  const root=document.getElementById('tl-hotmart-host');
+  if(!root)return;
+  const target=document.createElement('div');
+  target.id='tl-hotmart-inline-'+crypto.randomUUID();
+  target.style.width='100%';
+  root.replaceChildren(target);
+  setError('');setLoading(true);
+  loadHotmartScript().then(lib=>{
+   if(!active)return;
+   return Promise.resolve(lib.init('inlineCheckout',{offer:'ixyvdrvx'}).mount('#'+target.id));
+  }).then(()=>{if(active)setLoading(false)}).catch(e=>{if(active){setError(message(e));setLoading(false)}});
+  return()=>{active=false;target.remove()};
+ },[requested,attempt]);
+ return el('div',{className:'tl-commerce'},
+  el('header',{className:'tl-public-header'},el('a',{className:'tl-wordmark',href:'/'},'template',el('em',null,'lover'),'.'),el('span',{className:'tl-mode'},preview?'HOTMART PREVIEW':'HOTMART CHECKOUT')),
+  el('main',{className:'tl-public-wrap'},el('a',{href:'/',className:'tl-back'},'← Back to bundle'),el('h1',null,'Complete your order'),el('p',{className:'tl-muted'},'The 2027 Life Reset Bundle · Digital product'),
+  preview?el('p',{className:'tl-info'},'Integration preview. Hotmart may process real payments. Do not submit payment details unless you intend to purchase.'):null,
+  el('div',{className:'tl-checkout-grid',style:{alignItems:'start'}},
+   panel(el('h2',null,'Secure payment with Hotmart'),!requested?btn('Load Hotmart checkout',()=>setRequested(true),'primary'):null,loading?el('p',{role:'status'},'Loading secure checkout…'):null,notice(error),error?btn('Retry checkout',()=>setAttempt(v=>v+1)):null,el('div',{id:'tl-hotmart-host',style:{width:'100%',minWidth:0}}),el('p',{className:'tl-muted'},'Payment details are handled by Hotmart. The final price, currency and taxes are shown in the payment form.')),
+   panel(el('img',{className:'tl-cover',src:'/images/hero-bundle.webp',alt:'Three planner bundle'}),el('h2',null,'The complete bundle'),el('ul',{className:'tl-inclusions'},productNames.map(n=>el('li',{key:n},el(Icon,{name:'check'}),n))),el('div',{className:'tl-total'},'Listed bundle price',el('strong',null,'$24.99 USD')),el('small',{className:'tl-muted'},'Google Sheets · No subscription · Digital product')))))
+}
+
 function CommerceRoot(){
  const [mode,setMode]=useState(demo()?'demo':'loading');
  useEffect(()=>{if(!demo())api('/config').then(v=>setMode(v.mode)).catch(()=>setMode('disabled'))},[]);
  const path=location.pathname;
  if(path.startsWith('/admin'))return el(Admin,{mode});
+ const hotmartLive=false;
+ const hotmartPreview=demo()&&new URLSearchParams(location.search).get('provider')==='hotmart';
+ if(path.startsWith('/checkout')&&(hotmartLive||hotmartPreview))return el(HotmartCheckout,{preview:!hotmartLive});
  return el('div',{className:'tl-commerce'},el(Header,{mode}),path.startsWith('/checkout')?el(Checkout,{mode}):el(OrderPage,{mode}));
 }
 return CommerceRoot;
