@@ -110,9 +110,8 @@ function loadHotmartScript(){
  return hotmartScriptPromise;
 }
 function HotmartCheckout({preview}){
- const [requested,setRequested]=useState(!preview),[error,setError]=useState(''),[attempt,setAttempt]=useState(0),[loading,setLoading]=useState(false);
+ const [error,setError]=useState(''),[attempt,setAttempt]=useState(0),[loading,setLoading]=useState(true);
  useEffect(()=>{
-  if(!requested)return;
   let active=true;
   const root=document.getElementById('tl-hotmart-host');
   if(!root)return;
@@ -126,13 +125,13 @@ function HotmartCheckout({preview}){
    return Promise.resolve(lib.init('inlineCheckout',{offer:'ixyvdrvx'}).mount('#'+target.id));
   }).then(()=>{if(active)setLoading(false)}).catch(e=>{if(active){setError(message(e));setLoading(false)}});
   return()=>{active=false;target.remove()};
- },[requested,attempt]);
+ },[attempt]);
  return el('div',{className:'tl-commerce'},
   el('header',{className:'tl-public-header'},el('a',{className:'tl-wordmark',href:'/'},'template',el('em',null,'lover'),'.'),el('span',{className:'tl-mode'},preview?'HOTMART PREVIEW':'HOTMART CHECKOUT')),
   el('main',{className:'tl-public-wrap'},el('a',{href:'/',className:'tl-back'},'← Back to bundle'),el('h1',null,'Complete your order'),el('p',{className:'tl-muted'},'The 2027 Life Reset Bundle · Digital product'),
   preview?el('p',{className:'tl-info'},'Integration preview. Hotmart may process real payments. Do not submit payment details unless you intend to purchase.'):null,
   el('div',{className:'tl-checkout-grid',style:{alignItems:'start'}},
-   panel(el('h2',null,'Secure payment with Hotmart'),!requested?btn('Load Hotmart checkout',()=>setRequested(true),'primary'):null,loading?el('p',{role:'status'},'Loading secure checkout…'):null,notice(error),error?btn('Retry checkout',()=>setAttempt(v=>v+1)):null,el('div',{id:'tl-hotmart-host',style:{width:'100%',minWidth:0}}),el('p',{className:'tl-muted'},'Payment details are handled by Hotmart. The final price, currency and taxes are shown in the payment form.')),
+   panel(el('h2',null,'Secure payment with Hotmart'),loading?el('p',{role:'status'},'Loading secure checkout…'):null,notice(error),error?btn('Retry checkout',()=>setAttempt(v=>v+1)):null,el('div',{id:'tl-hotmart-host',style:{width:'100%',minWidth:0}}),el('p',{className:'tl-muted'},'Payment details are handled by Hotmart. The final price, currency and taxes are shown in the payment form.')),
    panel(el('img',{className:'tl-cover',src:'/images/hero-bundle.webp',alt:'Three planner bundle'}),el('h2',null,'The complete bundle'),el('ul',{className:'tl-inclusions'},productNames.map(n=>el('li',{key:n},el(Icon,{name:'check'}),n))),el('div',{className:'tl-total'},'Listed bundle price',el('strong',null,'$24.99 USD')),el('small',{className:'tl-muted'},'Google Sheets · No subscription · Digital product')))))
 }
 
