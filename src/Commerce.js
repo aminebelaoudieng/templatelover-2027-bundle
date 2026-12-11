@@ -84,7 +84,7 @@ function loadHotmartScript(){
  }).catch(e=>{hotmartScriptPromise=undefined;throw e});
  return hotmartScriptPromise;
 }
-function HotmartCheckout({preview}){
+function HotmartCheckout(){
  const [error,setError]=useState(''),[attempt,setAttempt]=useState(0),[loading,setLoading]=useState(true);
  useEffect(()=>{
   let active=true;
@@ -102,12 +102,12 @@ function HotmartCheckout({preview}){
   return()=>{active=false;target.remove()};
  },[attempt]);
  return el('div',{className:'tl-commerce'},
-  el('header',{className:'tl-public-header'},el('a',{className:'tl-wordmark',href:'/'},'template',el('em',null,'lover'),'.'),el('span',{className:'tl-mode'},preview?'HOTMART PREVIEW':'HOTMART CHECKOUT')),
-  el('main',{className:'tl-public-wrap'},el('a',{href:'/',className:'tl-back'},'← Back to bundle'),el('h1',null,'Complete your order'),el('p',{className:'tl-muted'},'The 2027 Life Reset Bundle · Digital product'),
-  preview?el('p',{className:'tl-info'},'Integration preview. Hotmart may process real payments. Do not submit payment details unless you intend to purchase.'):null,
+  el('header',{className:'tl-public-header'},el('a',{className:'tl-wordmark',href:'/'},'template',el('em',null,'lover'),'.'),el('span',{style:{display:'inline-flex',alignItems:'center',gap:7,color:'#28543a',background:'#edf3e9',border:'1px solid #d9e5d6',borderRadius:20,padding:'7px 12px',fontWeight:700,fontSize:12}},el('svg',{width:15,height:15,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},el('rect',{x:5,y:10,width:14,height:11,rx:2}),el('path',{d:'M8 10V7a4 4 0 0 1 8 0v3M12 14v3'})),'Secure checkout')),
+  el('main',{className:'tl-public-wrap'},el('a',{href:'/',className:'tl-back'},'← Back to bundle'),el('h1',null,'Complete your order'),el('p',{className:'tl-muted',style:{marginBottom:22}},'The 2027 Life Reset Bundle · One-time purchase'),
+  
   el('div',{className:'tl-checkout-grid',style:{alignItems:'start'}},
-   panel(el('h2',null,'Secure payment with Hotmart'),loading?el('p',{role:'status'},'Loading secure checkout…'):null,notice(error),error?btn('Retry checkout',()=>setAttempt(v=>v+1)):null,el('div',{id:'tl-hotmart-host',style:{width:'100%',minWidth:0}}),el('p',{className:'tl-muted'},'Payment details are handled by Hotmart. The final price, currency and taxes are shown in the payment form.')),
-   panel(el('img',{className:'tl-cover',src:'/images/hero-bundle.webp',alt:'Three planner bundle'}),el('h2',null,'The complete bundle'),el('ul',{className:'tl-inclusions'},productNames.map(n=>el('li',{key:n},el(Icon,{name:'check'}),n))),el('div',{className:'tl-total'},'Listed bundle price',el('strong',null,'$24.99 USD')),el('small',{className:'tl-muted'},'Google Sheets · No subscription · Digital product')))))
+   panel(el('h2',null,'Secure payment with Hotmart'),loading?el('p',{role:'status'},'Loading secure checkout…'):null,notice(error?'The payment form could not load. Please try again.':''),error?btn('Retry checkout',()=>setAttempt(v=>v+1)):null,el('div',{id:'tl-hotmart-host',style:{width:'100%',minWidth:0}}),el('div',{style:{borderTop:'1px solid #e2e8de',marginTop:18,paddingTop:14}},el('strong',{style:{fontSize:13,color:'#28543a'}},'Your payment is processed by Hotmart'),el('p',{className:'tl-muted',style:{marginTop:6,lineHeight:1.6}},'Enter your details directly in the Hotmart payment form. TemplateLover does not collect your card details.'),el('small',{className:'tl-muted'},'Final price, currency and applicable taxes are displayed by Hotmart.'))),
+   panel(el('img',{className:'tl-cover',src:'/images/hero-bundle.webp',alt:'Three planner bundle'}),el('h2',{style:{marginTop:15}},'Your order summary'),el('ul',{className:'tl-inclusions'},productNames.map(n=>el('li',{key:n},el(Icon,{name:'check'}),n))),el('div',{className:'tl-total'},'Listed bundle price',el('strong',null,'$24.99 USD')),el('div',{style:{display:'grid',gap:9,borderTop:'1px solid #e2e8de',paddingTop:15,marginTop:15}},...['One-time payment — no subscription','Digital product — no shipping required','Editable Google Sheets templates'].map(t=>el('div',{key:t,style:{display:'flex',alignItems:'center',gap:8,fontSize:13,color:'#405e48'}},el(Icon,{name:'check'}),t))),el('div',{style:{display:'flex',flexWrap:'wrap',gap:'8px 16px',fontSize:12,marginTop:18,color:'#53695a'}},el('a',{href:'/terms.html',target:'_blank',rel:'noopener noreferrer',style:{textDecoration:'underline'}},'Terms'),el('a',{href:'/privacy.html',target:'_blank',rel:'noopener noreferrer',style:{textDecoration:'underline'}},'Privacy'),el('a',{href:'/refunds.html',target:'_blank',rel:'noopener noreferrer',style:{textDecoration:'underline'}},'Refunds'))))))
 }
 
 function CommerceRoot(){
@@ -118,7 +118,7 @@ function CommerceRoot(){
  const hotmartLive=import.meta.env.VITE_HOTMART_ENABLED==='true'&&import.meta.env.VITE_SALES_ENABLED==='true';
  const hotmartPreview=!hotmartLive&&(demo()||import.meta.env.VITE_HOTMART_PREVIEW==='true');
  if(path.startsWith('/checkout')){
- if(hotmartLive||hotmartPreview)return el(HotmartCheckout,{preview:!hotmartLive});
+ if(hotmartLive||hotmartPreview)return el(HotmartCheckout,{});
  return el('div',{className:'tl-commerce'},el(Header,{mode:'disabled'}),el('main',{className:'tl-public-wrap'},panel(el('h1',null,'Checkout is not open yet'),el('p',null,'Please return when purchases are available.'),link('Back to bundle','/','primary'))));
  }
  return el('div',{className:'tl-commerce'},el(Header,{mode}),el(OrderPage,{mode}));
