@@ -9,9 +9,9 @@ type Planner = 'budget' | 'habits' | 'fitness'
 const shots: Record<Planner, { src: string; title: string; alt: string }> = {
   budget: { src: '/images/budget-real.webp', title: 'Budget dashboard', alt: 'Actual 2027 budget spreadsheet showing income, spending, bills and savings' },
   habits: { src: '/images/habits-real.webp', title: 'January habit tracker', alt: 'Actual January 2027 habit tracker with daily checkboxes and progress summary' },
-  fitness: { src: '/images/fitness-real.webp', title: 'Fitness dashboard', alt: 'Actual fitness spreadsheet showing personal goals, tracking metrics and charts' },
+  fitness: { src: '/images/fitness/01.webp', title: 'Fitness dashboard', alt: 'Actual fitness spreadsheet showing personal goals, tracking metrics and charts' },
 }
-const gallery = [shots.budget, shots.habits, { src: '/images/habits-yearly.png', title: 'Yearly goals & habits', alt: 'Actual yearly habit planner with example goals, monthly, weekly and daily habits' }, shots.fitness, { src: '/images/fitness-meals.png', title: 'Weekly meal planner', alt: 'Actual weekly meal planner with editable meal and calorie fields' }]
+const gallery = [shots.budget, shots.habits, { src: '/images/habits-yearly.png', title: 'Yearly goals & habits', alt: 'Actual yearly habit planner with example goals, monthly, weekly and daily habits' }, shots.fitness, { src: '/images/fitness/04.webp', title: 'Weekly meal planner', alt: 'Actual weekly meal planner with editable meal and calorie fields' }]
 const loomId = import.meta.env.VITE_LOOM_VIDEO_URL?.match(/^https:\/\/(?:www\.)?loom\.com\/(?:share|embed)\/([a-f0-9-]+)(?:[/?#]|$)/i)?.[1]
 function Brand() { return <a className="brand" href="/" aria-label="TemplateLover home"><span className="brand-icon"><Heart size={16} fill="currentColor" /></span>template<em>lover</em><span className="brand-dot">.</span></a> }
 
@@ -32,14 +32,49 @@ const productImages: Record<Planner, GalleryShot[]> = {
   ],
   "fitness": [
     {
-      "src": "/images/fitness-real.webp",
-      "title": "Fitness insights dashboard",
-      "alt": "Actual fitness dashboard with weight timeline and habit totals"
+      "src": "/images/fitness/01.webp",
+      "title": "Insights Dashboard",
+      "alt": "Fitness spreadsheet preview — Insights Dashboard"
     },
     {
-      "src": "/images/fitness-meals.png",
-      "title": "Weekly meal planner",
-      "alt": "Actual meal planner with calorie columns"
+      "src": "/images/fitness/02.webp",
+      "title": "Weight Loss Tracker",
+      "alt": "Fitness spreadsheet preview — Weight Loss Tracker"
+    },
+    {
+      "src": "/images/fitness/03.webp",
+      "title": "Calorie Tracker",
+      "alt": "Fitness spreadsheet preview — Calorie Tracker"
+    },
+    {
+      "src": "/images/fitness/04.webp",
+      "title": "Weekly Meal Planner",
+      "alt": "Fitness spreadsheet preview — Weekly Meal Planner"
+    },
+    {
+      "src": "/images/fitness/05.webp",
+      "title": "Grocery List",
+      "alt": "Fitness spreadsheet preview — Grocery List"
+    },
+    {
+      "src": "/images/fitness/06.webp",
+      "title": "Workout Planner",
+      "alt": "Fitness spreadsheet preview — Workout Planner"
+    },
+    {
+      "src": "/images/fitness/07.webp",
+      "title": "Habit Tracker",
+      "alt": "Fitness spreadsheet preview — Habit Tracker"
+    },
+    {
+      "src": "/images/fitness/08.webp",
+      "title": "Body Measurements",
+      "alt": "Fitness spreadsheet preview — Body Measurements"
+    },
+    {
+      "src": "/images/fitness/09.webp",
+      "title": "Progress Pictures",
+      "alt": "Fitness spreadsheet preview — Progress Pictures"
     }
   ],
   "budget": [
@@ -86,7 +121,7 @@ function App() {
     <div className="announcement">2027 Life Reset Bundle <span>✦</span> 3 Google Sheets planners · One payment</div>
     <header className="site-header"><div className="container header-inner"><Brand/><nav className={menu?'nav open':'nav'} aria-label="Main navigation"><a href="#inside" onClick={()=>setMenu(false)}>What’s inside</a><a href="#how" onClick={()=>setMenu(false)}>How it works</a><a href="#faq" onClick={()=>setMenu(false)}>FAQ</a></nav><div className="header-actions"><a href="#offer">Bundle · $24.99 <ArrowUpRight size={16}/></a><button className="menu-toggle" onClick={()=>setMenu(!menu)} aria-label={menu?'Close menu':'Open menu'}>{menu?<X/>:<Menu/>}</button></div></div></header>
     <main>
-      <section className="hero"><div className="container hero-grid"><div className="hero-copy"><div className="eyebrow"><i/> THE 2027 LIFE RESET BUNDLE</div><h1>The Ultimate <em>2027 Planner Bundle</em></h1><p>Get three editable Google Sheets templates to track habits and goals, organize fitness and manage your monthly budget. All for one payment.</p><div className="hero-points"><ul className={"feature-checks"}><li><span aria-hidden={"true"}>{"✓"}</span>{"Budget, expenses, savings & bills"}</li><li><span aria-hidden={"true"}>{"✓"}</span>{"Habit tracking, mood, goals & progress"}</li><li><span aria-hidden={"true"}>{"✓"}</span>{"10-tab fitness and wellness tracker"}</li></ul></div><div className="hero-actions">{cta('Get my 2027 bundle')}<span>Three planners · One simple bundle<br/><strong>$24.99 USD</strong> · one-time payment</span></div><div className="hero-foot"><span><Check size={15}/> Works with Google Sheets</span><span><Check size={15}/> 12 monthly habit trackers</span></div></div><div className={"store-hero-media"}><div className={"media-heading"}><strong>{"3 planners included"}</strong><span>{"Real Google Sheets previews"}</span></div><button type={"button"} className={"feature-screen hero-main-screen"} onClick={()=>showPreview({"src":"/images/budget-real.webp","title":"Budget dashboard","alt":"Actual January 2027 budget dashboard with cash flow, income and expense summaries"})} aria-label={"Enlarge Budget dashboard"}><img src={"/images/budget-real.webp"} alt={"Actual January 2027 budget dashboard with cash flow, income and expense summaries"} loading={"eager"}></img><span className={"screen-caption"}>{"Budget dashboard"}<span className={"zoom-label"}>{"↗ Enlarge"}</span></span></button><div className={"hero-mini-grid"}><button type={"button"} className={"feature-screen"} onClick={()=>showPreview({"src":"/images/habits-real.webp","title":"Monthly habit tracker","alt":"Actual monthly habit calendar with checkboxes and streak columns"})} aria-label={"Enlarge Monthly habit tracker"}><img src={"/images/habits-real.webp"} alt={"Actual monthly habit calendar with checkboxes and streak columns"} loading={"eager"}></img><span className={"screen-caption"}>{"Monthly habit tracker"}<span className={"zoom-label"}>{"↗ Enlarge"}</span></span></button><button type={"button"} className={"feature-screen"} onClick={()=>showPreview({"src":"/images/fitness-real.webp","title":"Fitness dashboard","alt":"Actual fitness dashboard with weight timeline and habit totals"})} aria-label={"Enlarge Fitness dashboard"}><img src={"/images/fitness-real.webp"} alt={"Actual fitness dashboard with weight timeline and habit totals"} loading={"eager"}></img><span className={"screen-caption"}>{"Fitness dashboard"}<span className={"zoom-label"}>{"↗ Enlarge"}</span></span></button></div><p className={"media-note"}>{"Sample entries shown · Tap any preview to enlarge"}</p></div></div></section>
+      <section className="hero"><div className="container hero-grid"><div className="hero-copy"><div className="eyebrow"><i/> THE 2027 LIFE RESET BUNDLE</div><h1>The Ultimate <em>2027 Planner Bundle</em></h1><p>Get three editable Google Sheets templates to track habits and goals, organize fitness and manage your monthly budget. All for one payment.</p><div className="hero-points"><ul className={"feature-checks"}><li><span aria-hidden={"true"}>{"✓"}</span>{"Budget, expenses, savings & bills"}</li><li><span aria-hidden={"true"}>{"✓"}</span>{"Habit tracking, mood, goals & progress"}</li><li><span aria-hidden={"true"}>{"✓"}</span>{"10-tab fitness and wellness tracker"}</li></ul></div><div className="hero-actions">{cta('Get my 2027 bundle')}<span>Three planners · One simple bundle<br/><strong>$24.99 USD</strong> · one-time payment</span></div><div className="hero-foot"><span><Check size={15}/> Works with Google Sheets</span><span><Check size={15}/> 12 monthly habit trackers</span></div></div><div className={"store-hero-media"}><div className={"media-heading"}><strong>{"3 planners included"}</strong><span>{"Real Google Sheets previews"}</span></div><button type={"button"} className={"feature-screen hero-main-screen"} onClick={()=>showPreview({"src":"/images/budget-real.webp","title":"Budget dashboard","alt":"Actual January 2027 budget dashboard with cash flow, income and expense summaries"})} aria-label={"Enlarge Budget dashboard"}><img src={"/images/budget-real.webp"} alt={"Actual January 2027 budget dashboard with cash flow, income and expense summaries"} loading={"eager"}></img><span className={"screen-caption"}>{"Budget dashboard"}<span className={"zoom-label"}>{"↗ Enlarge"}</span></span></button><div className={"hero-mini-grid"}><button type={"button"} className={"feature-screen"} onClick={()=>showPreview({"src":"/images/habits-real.webp","title":"Monthly habit tracker","alt":"Actual monthly habit calendar with checkboxes and streak columns"})} aria-label={"Enlarge Monthly habit tracker"}><img src={"/images/habits-real.webp"} alt={"Actual monthly habit calendar with checkboxes and streak columns"} loading={"eager"}></img><span className={"screen-caption"}>{"Monthly habit tracker"}<span className={"zoom-label"}>{"↗ Enlarge"}</span></span></button><button type={"button"} className={"feature-screen"} onClick={()=>showPreview({"src":"/images/fitness/01.webp","title":"Fitness dashboard","alt":"Actual fitness dashboard with weight timeline and habit totals"})} aria-label={"Enlarge Fitness dashboard"}><img src={"/images/fitness/01.webp"} alt={"Actual fitness dashboard with weight timeline and habit totals"} loading={"eager"}></img><span className={"screen-caption"}>{"Fitness dashboard"}<span className={"zoom-label"}>{"↗ Enlarge"}</span></span></button></div><p className={"media-note"}>{"Sample entries shown · Tap any preview to enlarge"}</p></div></div></section>
       <div className="ribbon"><div className="container ribbon-inner"><span><CircleDollarSign size={17}/> One-time purchase</span><span><Heart size={17}/> No subscription</span><span><CalendarDays size={17}/> Works with Google Sheets</span><span><Leaf size={17}/> Editable digital templates</span></div></div>
       <section id={"inside"} className={"section funnel-contents"}><div className={"container"}><div className={"center-heading"}><span className={"section-label"}>{"WHAT WILL YOU GET?"}</span><h2>{"3 complete planners. One bundle."}</h2><p>{"See exactly what is included in every Google Sheets template."}</p></div><div className={"funnel-jumps"}><a href={"#habits"} className={"funnel-jump habits"}><span className={"module-number"}>{"01"}</span><strong>{"Habit & Goal Tracker"}</strong><span>{"Explore planner ↓"}</span></a><a href={"#fitness"} className={"funnel-jump fitness"}><span className={"module-number"}>{"02"}</span><strong>{"Weight Loss & Fitness Spreadsheet Tracker"}</strong><span>{"Explore planner ↓"}</span></a><a href={"#budget"} className={"funnel-jump budget"}><span className={"module-number"}>{"03"}</span><strong>{"Monthly Budget Spreadsheet"}</strong><span>{"Explore planner ↓"}</span></a></div></div></section>
       <section id={"habits"} className={"section funnel-product habits"}><div className={"container"}><div className="funnel-product-grid"><div className={"funnel-product-heading"}><span className={"module-number"}>{"PRODUCT 01 / 03"}</span><span className={"funnel-chip"}>{"12 monthly tracking pages"}</span><h2>{"Habit & Goal Tracker"}</h2><p>{"Build better routines with an editable tracker for your daily, weekly and monthly habits. Organize goals, reflect on your routines and visualize progress."}</p></div><ProductGallery images={productImages.habits} onPreview={showPreview}/><div className={"funnel-product-content"}><h3 className={"funnel-included-heading"}>{"What’s included"}</h3><div className={"funnel-feature-grid"}><div className={"funnel-feature"}><span className={"feature-tick"} aria-hidden={"true"}>{"✓"}</span><div><h3>{"Daily, weekly & monthly habit tracker"}</h3><p>{"Customize habits, goals and categories; check off your routines."}</p></div></div><div className={"funnel-feature"}><span className={"feature-tick"} aria-hidden={"true"}>{"✓"}</span><div><h3>{"Mood tracker"}</h3><p>{"Reflect on your emotions and spot patterns over time."}</p></div></div><div className={"funnel-feature"}><span className={"feature-tick"} aria-hidden={"true"}>{"✓"}</span><div><h3>{"Progress charts"}</h3><p>{"Visualize daily and monthly progress."}</p></div></div><div className={"funnel-feature"}><span className={"feature-tick"} aria-hidden={"true"}>{"✓"}</span><div><h3>{"Top & low habits"}</h3><p>{"Identify your strongest and weakest routines."}</p></div></div><div className={"funnel-feature"}><span className={"feature-tick"} aria-hidden={"true"}>{"✓"}</span><div><h3>{"What Broke My Habit"}</h3><p>{"Log skipped habits and create action plans."}</p></div></div><div className={"funnel-feature"}><span className={"feature-tick"} aria-hidden={"true"}>{"✓"}</span><div><h3>{"Category summary"}</h3><p>{"See the balance of habits across life areas."}</p></div></div><div className={"funnel-feature"}><span className={"feature-tick"} aria-hidden={"true"}>{"✓"}</span><div><h3>{"Next habits to try"}</h3><p>{"Plan future habits with start dates and categories."}</p></div></div><div className={"funnel-feature"}><span className={"feature-tick"} aria-hidden={"true"}>{"✓"}</span><div><h3>{"Reflection & notes"}</h3><p>{"Record insights and set monthly intentions."}</p></div></div><div className={"funnel-feature"}><span className={"feature-tick"} aria-hidden={"true"}>{"✓"}</span><div><h3>{"Automatic calculations"}</h3><p>{"Progress and streaks update as you track."}</p></div></div><div className={"funnel-feature"}><span className={"feature-tick"} aria-hidden={"true"}>{"✓"}</span><div><h3>{"Customizable template"}</h3><p>{"Personalize habits, categories, colors and editable areas."}</p></div></div></div></div></div><div className={"funnel-product-bottom"}><div><strong>{"Included in the complete bundle"}</strong><span>{"3 Google Sheets templates + PDF guide · $24.99 USD"}</span></div>{cta('Get the complete bundle — $24.99')}</div></div></section>

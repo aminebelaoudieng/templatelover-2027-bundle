@@ -1,5 +1,13 @@
-# Weight Loss & Fitness Spreadsheet Tracker
+# Fitness gallery
 
-Upload the product gallery images here, in display order: `01.webp` (main), `02.webp`, `03.webp`, etc. PNG or JPEG are also fine if needed; use consistent dimensions and do not stretch the screenshots. Only public marketing images, never private template links or customer data.
+01 is the main dashboard; 02–09 are additional previews. Original image bytes unchanged. Update src/App.tsx and rebuild or synchronize dist when adding images.
 
-The existing site still uses the previous image paths until the new gallery is wired to these files.
+1. Insights Dashboard — 01.webp
+2. Weight Loss Tracker — 02.webp
+3. Calorie Tracker — 03.webp
+4. Weekly Meal Planner — 04.webp
+5. Grocery List — 05.webp
+6. Workout Planner — 06.webp
+7. Habit Tracker — 07.webp
+8. Body Measurements — 08.webp
+9. Progress Pictures — 09.webp

@@ -52,3 +52,6 @@ Stripe test Checkout adapter and signed webhook added; sandbox credentials and r
 
 ## cPanel preparation and admin hardening
 Scrypt email/password login, persistent rate limit, credential-bound hashed sessions, admin-only mode, startup app.cjs, health endpoint, preflight and auth integration test added. Syntax checked. Runtime/cPanel verification still required. Public demo not for deployment.
+
+## Fitness gallery
+Nine supplied WebP images ordered 01–09, byte-identical to uploads. Fitness hero uses dashboard. Source and deployed dist updated. Other galleries unchanged. Browser check pending.
