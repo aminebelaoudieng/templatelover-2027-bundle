@@ -20,9 +20,9 @@ type GalleryShot = { src: string; title: string; alt: string; kind?: 'video'; po
 const productImages: Record<Planner, GalleryShot[]> = {
   "habits": [
   {
-    "src": "/images/habits/01.png",
+    "src": "/images/habits/03.png",
     "title": "Habit & Goal Tracker",
-    "alt": "Habit & Goal Tracker — preview 1"
+    "alt": "Habit & Goal Tracker — preview 3"
   },
   {
     "src": "/images/habits/02.png",
@@ -30,9 +30,9 @@ const productImages: Record<Planner, GalleryShot[]> = {
     "alt": "Habit & Goal Tracker — preview 2"
   },
   {
-    "src": "/images/habits/03.png",
+    "src": "/images/habits/01.png",
     "title": "Planner preview 3",
-    "alt": "Habit & Goal Tracker — preview 3"
+    "alt": "Habit & Goal Tracker — preview 1"
   },
   {
     "src": "/images/habits/04.mp4",
