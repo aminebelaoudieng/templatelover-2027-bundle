@@ -58,3 +58,7 @@ Nine supplied WebP images ordered 01–09, byte-identical to uploads. Fitness he
 
 ## Habits and Budget media
 Three original PNG images per planner and Habits MP4 as fourth item with play thumbnail and native controls. Server MP4 MIME and range support. Hero previews synchronized. No image transformations. Browser verification pending.
+
+
+## Hotmart checkout preparation
+Offer `ixyvdrvx` uses official inline Checkout Elements. All purchase CTAs in the checked-in staging snapshots lead directly to `/checkout`, without a separate customer form. The staging checkout can accept real payments and displays a preview warning. Enable `VITE_HOTMART_ENABLED=true` and `VITE_SALES_ENABLED=true` for a production source build only after verifying the offer price, delivery, licensing, legal terms, and payment. For the static cPanel snapshot change `tl-hotmart-mode` in `dist/index.html` from `preview` to `live` after those checks. Existing admin is test-only; real Hotmart webhook reconciliation is not configured. No real purchase performed or delivery validated.
