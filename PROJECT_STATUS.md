@@ -55,3 +55,6 @@ Scrypt email/password login, persistent rate limit, credential-bound hashed sess
 
 ## Fitness gallery
 Nine supplied WebP images ordered 01–09, byte-identical to uploads. Fitness hero uses dashboard. Source and deployed dist updated. Other galleries unchanged. Browser check pending.
+
+## Habits and Budget media
+Three original PNG images per planner and Habits MP4 as fourth item with play thumbnail and native controls. Server MP4 MIME and range support. Hero previews synchronized. No image transformations. Browser verification pending.

@@ -9,7 +9,7 @@ const mime = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon',
-  '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8',
+  '.mp4': 'video/mp4', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8',
 }
 
 export const server = http.createServer(async (req, res) => {
@@ -39,6 +39,25 @@ export const server = http.createServer(async (req, res) => {
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
     'X-Robots-Tag': 'noindex, nofollow',
     'Cache-Control': pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+  }
+  if (extname(target) === '.mp4') {
+    headers['Accept-Ranges'] = 'bytes'
+    const range = req.headers.range
+    if (range) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range)
+      let start = match && match[1] ? Number(match[1]) : 0
+      let end = match && match[2] ? Number(match[2]) : stat.size - 1
+      if (match && !match[1] && match[2]) { start = Math.max(0, stat.size - Number(match[2])); end = stat.size - 1 }
+      end = Math.min(end, stat.size - 1)
+      if (!match || (!match[1] && !match[2]) || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start > end || start >= stat.size) {
+        res.writeHead(416, {'Content-Range': 'bytes */' + stat.size, 'Accept-Ranges': 'bytes'}).end()
+        return
+      }
+      res.writeHead(206, {...headers, 'Content-Range': 'bytes ' + start + '-' + end + '/' + stat.size, 'Content-Length': end - start + 1})
+      if (req.method === 'HEAD') res.end()
+      else createReadStream(target, {start, end}).pipe(res)
+      return
+    }
   }
   res.writeHead(200, headers)
   if (req.method === 'HEAD') res.end()
