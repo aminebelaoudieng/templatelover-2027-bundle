@@ -29,21 +29,48 @@ function database(){
 
 const hotmartToken=process.env.HOTMART_HOTTOK||''
 const hotmartOffers=new Set(['ixyvdrvx',...(process.env.HOTMART_OFFER_CODES||'').split(',').map(x=>x.trim()).filter(x=>/^[A-Za-z0-9_-]{1,80}$/.test(x))])
-const liveEvents=new Set(['page_view','cta_click','checkout_view','bundle_select','bundle_deselect'])
+const liveEvents=new Set(['page_view','cta_click','checkout_view','bundle_select','bundle_deselect','interaction','heartbeat']);
+const interactionTargets=new Set(['gallery_next','gallery_previous','gallery_preview','gallery_zoom','gallery_close','product_preview','video_preview','faq_open','view_bundle','view_product','section_inside','section_how','section_faq','payment_retry']);
+const presenceWindow=45000;
 const pathAllowed=p=>typeof p==='string'&&/^\/(?:$|checkout$|(?:habit-goal-tracker|fitness-tracker|budget-planner)(?:\/checkout)?$)/.test(p)
 const label=(v,fallback='')=>typeof v==='string'&&/^[A-Za-z0-9 _.-]{1,80}$/.test(v)?v:fallback
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v)
 function liveDatabase(){
  const d=database();
- d.exec("CREATE TABLE IF NOT EXISTS tl_traffic(id TEXT PRIMARY KEY,session_hash TEXT NOT NULL,event TEXT NOT NULL,page TEXT NOT NULL,target TEXT NOT NULL,source TEXT NOT NULL,medium TEXT NOT NULL,campaign TEXT NOT NULL,created_at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS tl_traffic_time ON tl_traffic(created_at); CREATE TABLE IF NOT EXISTS tl_hotmart_orders(transaction_id TEXT PRIMARY KEY,offer_code TEXT NOT NULL,product TEXT NOT NULL,status TEXT NOT NULL,amount REAL NOT NULL,currency TEXT NOT NULL,source TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,event_id TEXT NOT NULL); CREATE INDEX IF NOT EXISTS tl_hotmart_time ON tl_hotmart_orders(created_at); CREATE TABLE IF NOT EXISTS tl_hotmart_events(event_id TEXT PRIMARY KEY,received_at INTEGER NOT NULL);");
+ d.exec("CREATE TABLE IF NOT EXISTS tl_traffic(id TEXT PRIMARY KEY,session_hash TEXT NOT NULL,event TEXT NOT NULL,page TEXT NOT NULL,target TEXT NOT NULL,source TEXT NOT NULL,medium TEXT NOT NULL,campaign TEXT NOT NULL,created_at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS tl_traffic_time ON tl_traffic(created_at); CREATE INDEX IF NOT EXISTS tl_traffic_session_time ON tl_traffic(session_hash,created_at); CREATE TABLE IF NOT EXISTS tl_presence(session_hash TEXT PRIMARY KEY,page TEXT NOT NULL,source TEXT NOT NULL,medium TEXT NOT NULL,campaign TEXT NOT NULL,device TEXT NOT NULL,last_seen INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS tl_presence_seen ON tl_presence(last_seen); CREATE TABLE IF NOT EXISTS tl_hotmart_orders(transaction_id TEXT PRIMARY KEY,offer_code TEXT NOT NULL,product TEXT NOT NULL,status TEXT NOT NULL,amount REAL NOT NULL,currency TEXT NOT NULL,source TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,event_id TEXT NOT NULL); CREATE INDEX IF NOT EXISTS tl_hotmart_time ON tl_hotmart_orders(created_at); CREATE TABLE IF NOT EXISTS tl_hotmart_events(event_id TEXT PRIMARY KEY,received_at INTEGER NOT NULL);");
  return d
 }
 async function liveTrack(req){
- const v=await body(req);
- if(!uuid(v?.id)||!uuid(v?.session)||!liveEvents.has(v?.event)||!pathAllowed(v?.page)||(v.target&&!pathAllowed(v.target)))throw Object.assign(Error('Invalid analytics event'),{status:400})
- const d=liveDatabase(),now=Date.now();
- d.prepare('DELETE FROM tl_traffic WHERE created_at<?').run(now-90*86400000)
- d.prepare('INSERT OR IGNORE INTO tl_traffic VALUES(?,?,?,?,?,?,?,?,?)').run(v.id,hash(v.session),v.event,v.page,v.target||'',label(v.source,'direct'),label(v.medium),label(v.campaign),now)
+ const v=await body(req),target=v?.target||'';
+ if(!uuid(v?.id)||!uuid(v?.session)||!liveEvents.has(v?.event)||!pathAllowed(v?.page)||(v.event==='interaction'?!interactionTargets.has(target):v.event==='cta_click'?!pathAllowed(target):target!==''))throw Object.assign(Error('Invalid analytics event'),{status:400});
+ const d=liveDatabase(),now=Date.now(),sid=hash(v.session),source=label(v.source,'direct'),medium=label(v.medium),campaign=label(v.campaign),device=['mobile','desktop'].includes(v.device)?v.device:'unknown';
+ d.exec('BEGIN IMMEDIATE');
+ try{
+  d.prepare('DELETE FROM tl_presence WHERE last_seen<?').run(now-3600000);
+  d.prepare('DELETE FROM tl_traffic WHERE created_at<?').run(now-90*86400000);
+  if(v.event!=='heartbeat'){
+   const result=d.prepare('INSERT OR IGNORE INTO tl_traffic VALUES(?,?,?,?,?,?,?,?,?)').run(v.id,sid,v.event,v.page,target,source,medium,campaign,now);
+   if(!result.changes){d.exec('COMMIT');return;}
+  }
+  if(v.event==='heartbeat'||v.event==='page_view'||v.event==='checkout_view'){
+   d.prepare('INSERT INTO tl_presence VALUES(?,?,?,?,?,?,?) ON CONFLICT(session_hash) DO UPDATE SET page=excluded.page,source=excluded.source,medium=excluded.medium,campaign=excluded.campaign,device=excluded.device,last_seen=excluded.last_seen').run(sid,v.page,source,medium,campaign,device,now);
+  }
+  d.exec('COMMIT');
+ }catch(e){d.exec('ROLLBACK');throw e}
+}
+function realtimeReport(req){
+ const d=liveDatabase(),now=Date.now(),since=now-presenceWindow,activitySince=now-3600000;
+ const p=new URL(req.url,'http://localhost').searchParams.get('visitor')||'';
+ if(p&&!/^[a-f0-9]{16}$/.test(p))throw Object.assign(Error('Invalid visitor identifier'),{status:400});
+ const active=d.prepare('SELECT COUNT(*) AS count FROM tl_presence WHERE last_seen>=?').get(since).count;
+ const pages=d.prepare('SELECT page,COUNT(*) AS count FROM tl_presence WHERE last_seen>=? GROUP BY page ORDER BY count DESC,page').all(since);
+ const sources=d.prepare('SELECT source,COUNT(*) AS count FROM tl_presence WHERE last_seen>=? GROUP BY source ORDER BY count DESC,source').all(since);
+ const sessions=d.prepare('SELECT substr(session_hash,1,16) AS visitor,page,source,medium,campaign,device,last_seen FROM tl_presence WHERE last_seen>=? ORDER BY last_seen DESC LIMIT 100').all(since);
+ const columns='substr(session_hash,1,16) AS visitor,event,page,target,source,created_at';
+ const recent=d.prepare('SELECT '+columns+' FROM tl_traffic WHERE created_at>=? ORDER BY created_at DESC,rowid DESC LIMIT 100').all(activitySince);
+ const purchases=d.prepare("SELECT transaction_id,product,status,amount,currency,source,updated_at FROM tl_hotmart_orders WHERE updated_at>=? ORDER BY updated_at DESC LIMIT 50").all(activitySince);
+ const journey=p?d.prepare('SELECT '+columns+' FROM tl_traffic WHERE substr(session_hash,1,16)=? AND created_at>=? ORDER BY created_at DESC,rowid DESC LIMIT 100').all(p,activitySince):[];
+ return {now,windowSeconds:presenceWindow/1000,activityWindowMinutes:60,active,checkout:pages.filter(r=>r.page.endsWith('/checkout')).reduce((a,r)=>a+r.count,0),pages,sources,sessions,recent,purchases,journey,visitor:p,webhookConfigured:!!hotmartToken};
 }
 async function readWebhook(req){
  if(!hotmartToken||!timingSafeEqual(Buffer.from(hash(String(req.headers['x-hotmart-hottok']||'')),'hex'),Buffer.from(hash(hotmartToken),'hex')))throw Object.assign(Error('Invalid webhook token'),{status:401});
@@ -168,7 +195,7 @@ export async function handleCommerce(req,res,pathname){
  const p=pathname.slice('/api/commerce'.length),m=req.method,reply=(code,value,headers)=>{json(res,code,value,headers);return true}
  try{
  if(p==='/hotmart/webhook'&&m==='POST'){if(!hotmartToken||!authReady)return reply(503,{error:'Hotmart webhook not configured'});return reply(200,await readWebhook(req))}
- if(p==='/track'&&m==='POST'){if(!authReady)return reply(503,{error:'Analytics storage not configured'});if(req.headers.origin!==origin)return reply(403,{error:'Origin not allowed'});if(!allow('track:'+req.socket.remoteAddress,300,60000))return reply(429,{error:'Try again later'});await liveTrack(req);return reply(200,{ok:true})}
+ if(p==='/track'&&m==='POST'){if(!authReady)return reply(503,{error:'Analytics storage not configured'});if(req.headers.origin!==origin)return reply(403,{error:'Origin not allowed'});if(!allow('track:'+req.socket.remoteAddress,1200,60000))return reply(429,{error:'Try again later'});await liveTrack(req);return reply(200,{ok:true})}
  if(p==='/config'&&m==='GET')return reply(200,{mode:enabled?(useStripe?'stripe':'test'):authReady?'admin-only':'disabled',provider:useStripe?'stripe':'manual',price:2499,currency:'USD'})
  if(!enabled&&!p.startsWith('/admin/'))return reply(503,{error:'Checkout is not open. Test mode is not configured.'})
  if(p.startsWith('/admin/')&&!authReady)return reply(503,{error:'Administrator access is not configured.'})
@@ -205,6 +232,7 @@ export async function handleCommerce(req,res,pathname){
   if(!authorized(req))return reply(401,{error:'Sign in required'})
   if(p==='/admin/session'&&m==='GET')return reply(200,{ok:true})
   if(p==='/admin/live'&&m==='GET')return reply(200,liveReport(req))
+  if(p==='/admin/realtime'&&m==='GET')return reply(200,realtimeReport(req))
   if(p==='/admin/logout'&&m==='POST'){database().prepare('DELETE FROM sessions WHERE token_hash=?').run(sessionHash(session(req)));return reply(200,{ok:true},{'Set-Cookie':cookie('',0)})}
   if(p==='/admin/orders'&&m==='GET')return reply(200,{orders:database().prepare('SELECT id,customer,email,amount,currency,provider,status,is_test,created_at,paid_at,downloads FROM orders ORDER BY created_at DESC').all()})
   const match=p.match(/^\/admin\/orders\/(TL-T-[A-F0-9]{16})\/status$/)

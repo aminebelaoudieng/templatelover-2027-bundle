@@ -1,13 +1,32 @@
 (()=>{"use strict";
-const path=location.pathname.replace(/\.html$/,"").replace(/\/$/,"")||"/";if(!/^\/(?:$|checkout$|(?:habit-goal-tracker|fitness-tracker|budget-planner)(?:\/checkout)?$)/.test(path))return;
+const path=location.pathname.replace(/\/index\.html$/,"").replace(/\.html$/,"").replace(/\/$/,"")||"/";if(!/^\/(?:$|checkout$|(?:habit-goal-tracker|fitness-tracker|budget-planner)(?:\/checkout)?$)/.test(path))return;
 const get=(store,k)=>{try{return store.getItem(k)}catch{return null}},put=(store,k,v)=>{try{store.setItem(k,v)}catch{}};
 const clean=x=>typeof x==="string"&&/^[a-zA-Z0-9 _.-]{1,80}$/.test(x)?x:"";
 const consent=()=>get(localStorage,"tl-consent")==="yes";
 function attribution(){let a;try{a=JSON.parse(get(sessionStorage,"tl-attribution")||"null")}catch{}if(a)return a;const q=new URLSearchParams(location.search);let ref="";try{ref=new URL(document.referrer).hostname;if(ref===location.hostname)ref=""}catch{}let source=clean(q.get("utm_source"))|| (/(^|\.)facebook\.com$|(^|\.)fb\.com$/.test(ref)?"facebook":/(^|\.)instagram\.com$/.test(ref)?"instagram":/(^|\.)google\.[a-z.]+$/.test(ref)?"google":/(^|\.)tiktok\.com$/.test(ref)?"tiktok":ref?"referral":"direct");a={source,medium:clean(q.get("utm_medium"))||"",campaign:clean(q.get("utm_campaign"))||""};put(sessionStorage,"tl-attribution",JSON.stringify(a));return a}
-function track(event,target){if(!consent())return;let session=get(sessionStorage,"tl-session");if(!session){session=crypto.randomUUID();put(sessionStorage,"tl-session",session)}const body=JSON.stringify({id:crypto.randomUUID(),session,event,page:path,target:target||"",...attribution()});const url="/api/commerce/track";if(!navigator.sendBeacon?.(url,new Blob([body],{type:"application/json"})))fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body,keepalive:true}).catch(()=>{})}
-let sent=false;function view(){if(!sent&&consent()){sent=true;track(path.endsWith("/checkout")?"checkout_view":"page_view")}}
+function track(event,target){if(!consent())return;let session=get(sessionStorage,"tl-session");if(!session){session=crypto.randomUUID();put(sessionStorage,"tl-session",session)}const body=JSON.stringify({id:crypto.randomUUID(),session,event,page:path,target:target||"",device:matchMedia("(max-width: 760px)").matches?"mobile":"desktop",...attribution()});const url="/api/commerce/track";if(!navigator.sendBeacon?.(url,new Blob([body],{type:"application/json"})))fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body,keepalive:true}).catch(()=>{})}
+let sent=false;
+function view(){if(!sent&&consent()&&document.visibilityState!=="hidden"){sent=true;track(path.endsWith("/checkout")?"checkout_view":"page_view")}}
+function presence(){if(!consent()||document.visibilityState==="hidden")return;view();track("heartbeat")}
 window.tlCheckoutAttribution=()=>{if(!consent())return {};const a=attribution();return{visibilityOptions:{xcod:a.source,src:a.source}}};
-document.addEventListener("click",e=>{const a=e.target.closest?.("a[href]");if(a){try{const u=new URL(a.href,location.href);if(u.origin===location.origin&&/^\/(?:checkout|(?:habit-goal-tracker|fitness-tracker|budget-planner)\/checkout)\/?$/.test(u.pathname))track("cta_click",u.pathname.replace(/\/$/,""))}catch{}}setTimeout(view,0)},true);
-document.addEventListener("change",e=>{if(e.target.id==="upgrade")track(e.target.checked?"bundle_select":"bundle_deselect")});view();
-if(!get(localStorage,"tl-consent")&&path!=="/"){const bar=document.createElement("aside");bar.setAttribute("aria-label","Analytics preferences");bar.style.cssText="position:fixed;z-index:9999;bottom:12px;left:12px;right:12px;max-width:560px;margin:auto;padding:13px 16px;background:#fffefa;color:#263d32;border:1px solid #cbd9c7;border-radius:12px;box-shadow:0 8px 30px #182b1b22;font:13px/1.4 system-ui";bar.innerHTML='<p style="margin:0 0 8px">Optional analytics help us improve the site. Shopping works either way. <a href="/privacy.html">Privacy</a></p><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" data-choice="no" style="border:1px solid #a8bda5;background:white;padding:7px 12px;border-radius:6px">Decline</button><button type="button" data-choice="yes" style="border:0;background:#263d32;color:white;padding:7px 12px;border-radius:6px">Accept analytics</button></div>';bar.addEventListener("click",e=>{const v=e.target.dataset.choice;if(v==="yes"||v==="no"){put(localStorage,"tl-consent",v);bar.remove();view()}});document.body.append(bar);}
+document.addEventListener("click",e=>{
+ const a=e.target.closest?.("a[href]"),b=e.target.closest?.("button");
+ if(a){try{const u=new URL(a.href,location.href);if(u.origin===location.origin){
+  const p=u.pathname.replace(/\/$/,"")||"/";
+  if(/^\/(?:checkout|(?:habit-goal-tracker|fitness-tracker|budget-planner)\/checkout)$/.test(p))track("cta_click",p);
+  else if(p==="/"&&path!=="/")track("interaction","view_bundle");
+  else if(/^\/(?:habit-goal-tracker|fitness-tracker|budget-planner)$/.test(p)&&p!==path)track("interaction","view_product");
+  else if(["#inside","#how","#faq"].includes(u.hash))track("interaction","section_"+u.hash.slice(1));
+ }}catch{}}
+ if(b){const targets={next:"gallery_next",prev:"gallery_previous",zoom:"gallery_zoom","close-preview":"gallery_close",retry:"payment_retry"};const t=targets[b.id]||(b.classList.contains("thumb")?"gallery_preview":b.closest("#media")?"product_preview":b.closest(".product-gallery")?"product_preview":"");if(t)track("interaction",t);}
+ setTimeout(()=>{if(consent()&&!sent)presence()},0);
+},true);
+document.addEventListener("change",e=>{if(e.target.id==="upgrade")track(e.target.checked?"bundle_select":"bundle_deselect")});
+document.addEventListener("toggle",e=>{if(e.target.tagName==="DETAILS"&&e.target.open)track("interaction","faq_open")},true);
+document.addEventListener("play",e=>{if(e.target.tagName==="VIDEO")track("interaction","video_preview")},true);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")presence()});
+window.addEventListener("pageshow",e=>{if(e.persisted)presence()});
+window.addEventListener("storage",e=>{if(e.key==="tl-consent"){if(e.newValue==="yes")presence();else sent=false}});
+presence();setInterval(presence,15000);
+if(!get(localStorage,"tl-consent")&&path!=="/"){const bar=document.createElement("aside");bar.setAttribute("aria-label","Analytics preferences");bar.style.cssText="position:fixed;z-index:9999;bottom:12px;left:12px;right:12px;max-width:560px;margin:auto;padding:13px 16px;background:#fffefa;color:#263d32;border:1px solid #cbd9c7;border-radius:12px;box-shadow:0 8px 30px #182b1b22;font:13px/1.4 system-ui";bar.innerHTML='<p style="margin:0 0 8px">Optional analytics help us improve the site. Shopping works either way. <a href="/privacy.html">Privacy</a></p><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" data-choice="no" style="border:1px solid #a8bda5;background:white;padding:7px 12px;border-radius:6px">Decline</button><button type="button" data-choice="yes" style="border:0;background:#263d32;color:white;padding:7px 12px;border-radius:6px">Accept analytics</button></div>';bar.addEventListener("click",e=>{const v=e.target.dataset.choice;if(v==="yes"||v==="no"){put(localStorage,"tl-consent",v);bar.remove();if(v==="yes")presence()}});document.body.append(bar);}
 })();
