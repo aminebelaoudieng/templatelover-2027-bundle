@@ -130,7 +130,7 @@ function App() {
   const [preview,setPreview]=useState<(typeof gallery)[number] | null>(null)
   const [zoomed,setZoomed]=useState(false)
   const [videoOpen,setVideoOpen]=useState(false)
-  const [consent,setConsent]=useState(localStorage.getItem('tl-consent'))
+  const [consent,setConsent]=useState(localStorage.getItem('tl-consent-v2'))
   useEffect(()=>{if(!preview)return;const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setPreview(null)};document.addEventListener('keydown',close);return()=>document.removeEventListener('keydown',close)},[preview])
   const showPreview=(shot:(typeof gallery)[number])=>{setZoomed(false);setPreview(shot)}
   useEffect(()=>{if(consent!=='yes')return
@@ -158,7 +158,7 @@ function App() {
     <footer><div className="container footer-main"><div><Brand/><p>Three editable digital planners for Google Sheets.</p></div><div><strong>Explore</strong><a href="/products">All Products</a><a href="#inside">What’s included</a><a href="#how">How it works</a><a href="#faq">FAQ</a></div><div><strong>Information</strong><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/refunds.html">Refunds</a></div></div><div className="container footer-bottom"><span>© 2026 TemplateLover. All rights reserved.</span><span>Digital planners for personal use.</span></div></footer>
     <div className={"store-sticky"}><div><strong>{"$24.99"}</strong><span>{"3 planners · Pay once"}</span></div>{cta('Get the bundle')}</div>
     {preview&&<div className="image-modal" role="dialog" aria-modal="true" aria-label={`${preview.title} screenshot`} onClick={()=>setPreview(null)}><div className="image-modal-content" onClick={event=>event.stopPropagation()}><div className="image-modal-head"><div><strong>{preview.title}</strong><span>Actual planner screenshot · Sample entries shown</span></div><div><button onClick={()=>setZoomed(!zoomed)}>{zoomed?'Fit to screen':'Zoom to 100%'}</button><button className="image-modal-close" onClick={()=>setPreview(null)} aria-label="Close screenshot"><X size={20}/></button></div></div><div className={`image-modal-scroll ${zoomed?'zoomed':''}`}><img src={preview.src} alt={preview.alt}/></div></div></div>}
-    {!consent&&<div className="consent-banner" role="dialog" aria-label="Analytics preferences"><p>With your consent, Meta Pixel measures ad visits, product views and checkout starts. We also use optional site analytics. Shopping works either way.</p><div><button onClick={()=>{localStorage.setItem('tl-consent','no');setConsent('no');window.dispatchEvent(new Event('tl-consent-changed'))}}>Decline</button><button onClick={()=>{localStorage.setItem('tl-consent','yes');setConsent('yes');window.dispatchEvent(new Event('tl-consent-changed'))}}>Accept tracking</button></div></div>}
+    {!consent&&<div className="consent-banner" role="dialog" aria-label="Analytics preferences"><p>With your consent, Meta Pixel measures ad visits, product views and checkout starts. We also use optional site analytics. Shopping works either way.</p><div><button onClick={()=>{localStorage.setItem('tl-consent-v2','no');setConsent('no');window.dispatchEvent(new Event('tl-consent-changed'))}}>Decline</button><button onClick={()=>{localStorage.setItem('tl-consent-v2','yes');setConsent('yes');window.dispatchEvent(new Event('tl-consent-changed'))}}>Accept tracking</button></div></div>}
   </>
 }
 export default App

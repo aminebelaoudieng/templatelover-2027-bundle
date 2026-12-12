@@ -10,3 +10,5 @@ Upload the individual PDF access guide containing only that product's links to e
 
 ## Live View
 Existing admin account only. Open /admin/realtime after updating and restarting the Namecheap Node app. Presence is sent every 15 seconds on visible, consented pages; expires after 45 seconds. The dashboard polls every 5 seconds while visible; other dashboard views refresh every 30 seconds. No keystrokes, recording of payment iframe, or PII. Test from a separate browser with analytics accepted, open a product, click gallery/CTA, and toggle bundle. Verify the visitor journey, then close the tab and confirm presence expires. Refresh with a declined-consent session and confirm no events. Webhook sales require valid Hotmart configuration.
+
+Meta introduces a new consent version: existing visitors must choose again before Meta tracking starts. Withdrawal prevents further optional analytics events; the purchase event remains a separate verified Hotmart integration.
