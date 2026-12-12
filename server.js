@@ -1,4 +1,6 @@
 import http from 'node:http'
+import { createGzip } from 'node:zlib'
+import { pipeline } from 'node:stream'
 import { handleCommerce, commerceHealth } from './commerce-server.js'
 import { createReadStream, statSync } from 'node:fs'
 import { dirname, extname, resolve, sep } from 'node:path'
@@ -21,7 +23,8 @@ export const server = http.createServer(async (req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }).end(); return }
   const legacy = {'/admin.html':'/admin','/checkout.html':'/checkout','/order.html':'/order','/products.html':'/products','/products/index.html':'/products','/products/':'/products'}[pathname]
   if (legacy) { res.writeHead(308, { Location: legacy + new URL(req.url,'http://localhost').search, 'Cache-Control': 'no-store' }).end(); return }
-  if (/^\/(admin|checkout|order)(\/|$)/.test(pathname)) pathname = '/index.html'
+  if (/^\/checkout(?:\/|\/index\.html)?$/.test(pathname)) pathname = '/checkout/index.html'
+  else if (/^\/(admin|order)(\/|$)/.test(pathname)) pathname = '/index.html'
   if (pathname === '/products') pathname = '/products/index.html'
   const plannerPage = /^\/(habit-goal-tracker|fitness-tracker|budget-planner)(\/checkout)?(?:\/|\.html)?$/.exec(pathname)
   if (plannerPage) pathname = `/${plannerPage[1]}${plannerPage[2] || ''}/index.html`
@@ -62,8 +65,16 @@ export const server = http.createServer(async (req, res) => {
       return
     }
   }
+  const compressible = /\.(html|js|css|svg|txt|xml)$/.test(target) && stat.size > 1024
+  if (compressible) headers.Vary = 'Accept-Encoding'
+  const encodings = String(req.headers['accept-encoding'] || '').split(',').map(s=>s.trim().toLowerCase())
+  const gzip = compressible && encodings.some(s=>/^gzip(?:\s*;.*)?$/.test(s) && !/;\s*q\s*=\s*0(?:\.0+)?\s*$/.test(s))
+  if (gzip) {headers['Content-Encoding']='gzip';delete headers['Content-Length']}
+  if (pathname.startsWith('/images/')) headers['Cache-Control']='public, max-age=3600'
+  if (/^\/assets\/tl-(?:checkout-v2|navigation-v1)\.js$/.test(pathname)) headers['Cache-Control']='public, max-age=3600'
   res.writeHead(200, headers)
   if (req.method === 'HEAD') res.end()
+  else if (gzip) pipeline(createReadStream(target),createGzip({level:4}),res,()=>{})
   else createReadStream(target).pipe(res)
 })
 

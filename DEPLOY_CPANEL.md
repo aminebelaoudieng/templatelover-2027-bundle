@@ -15,3 +15,6 @@ Server enforces auth on all admin API requests; React shell itself is public, co
 
 ## Clean catalogue URL
 The public catalogue URL is `/products`; Node serves the existing `dist/products/index.html` internally. Aliases redirect permanently to `/products` preserving query parameters. After pulling, restart the existing Node application (Passenger imports the routing code at process startup). Check `/healthz`: `routerRevision` must equal `clean-products-v3`. If missing, the deployed process is still running older code or a different application root. Verify `/products` returns 200 and the alias returns 308. Do not edit Passenger-generated .htaccess or expose internal file paths in links.
+
+## Checkout performance
+The bundle and individual checkouts are standalone HTML pages served internally at the clean checkout URLs. The shared loader requests current offer settings and the Hotmart SDK concurrently; it reuses configuration within a checkout and refreshes it on retry. It never loads a different offer on failure. The server compresses eligible text responses with gzip when accepted. Optional analytics consent does not block native purchase links. Test in a private mobile browser and verify the real Hotmart form before ads.

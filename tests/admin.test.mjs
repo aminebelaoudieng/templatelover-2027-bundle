@@ -27,6 +27,16 @@ test('admin auth independent of Stripe, cookie, logout, routes',async()=>{
    assert.equal((await call(p)).status,200,p)
   }
   assert.equal((await call('/missing-catalogue-route')).status,404)
+  for(const path of ['/checkout','/habit-goal-tracker/checkout','/fitness-tracker/checkout','/budget-planner/checkout']){
+   const r=await call(path);assert.equal(r.status,200,path);const html=await r.text();
+   assert.ok(html.includes('data-offer-key='),path);assert.ok(html.includes('/assets/tl-checkout-v2.js'),path);
+   assert.ok(!html.includes('index-cpanel-media-v1.js'),path);
+  }
+  const compressed=await call('/assets/index-cpanel-media-v1.js',{headers:{'Accept-Encoding':'gzip'}});
+  assert.equal(compressed.headers.get('content-encoding'),'gzip');assert.ok((await compressed.text()).length>100000);
+  const uncompressed=await call('/assets/index-cpanel-media-v1.js',{headers:{'Accept-Encoding':'gzip;q=0, identity'}});
+  assert.equal(uncompressed.headers.get('content-encoding'),null);
+  assert.equal((await call('/images/habits/03.preview.webp')).headers.get('cache-control'),'public, max-age=3600');
   assert.equal((await call('/api/commerce/admin/orders')).status,401)
   assert.equal((await call('/api/commerce/config').then(r=>r.json())).mode,'admin-only')
   assert.equal((await post('/api/commerce/admin/login',{email:'wrong@example.com',password})).status,401)

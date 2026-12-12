@@ -78,3 +78,6 @@
 .funnel-product .gallery-picture video{display:block;width:100%;height:auto;max-width:100%;background:#151b17}
 .funnel-product .gallery-thumb .gallery-thumb-media{position:relative;display:block;margin:0;overflow:hidden;border-radius:4px}
 .funnel-product .gallery-thumb .gallery-play{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#263d32dc;color:white;font-size:15px;line-height:1;margin:0;padding-left:2px}
+
+/* Keep the mobile purchase CTA reachable before optional analytics consent. */
+@media(max-width:760px){body:has(.consent-banner):not(:has(.image-modal)) .store-sticky{display:flex}.consent-banner{bottom:calc(80px + env(safe-area-inset-bottom));left:9px;right:9px;max-width:none}.consent-banner p{flex:1;min-width:130px}.consent-banner div{width:auto;flex-shrink:0}}
