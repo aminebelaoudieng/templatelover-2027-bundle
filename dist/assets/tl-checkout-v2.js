@@ -51,7 +51,7 @@ async function mountPayment(){
  try{
   const lib=await sdk;if(current!==generation)return;
   const target=document.createElement("div");target.id="tl-hotmart-inline-"+current;host.append(target);
-  const ready=()=>{if(current!==generation)return;if(target.querySelector("iframe")){observer?.disconnect();observer=null;clearTimeout(timer);timer=null;show("");}};
+  const ready=()=>{if(current!==generation)return;if(target.querySelector("iframe")){observer?.disconnect();observer=null;clearTimeout(timer);timer=null;show("");window.tlMetaCheckoutReady?.(product);}};
   observer=new MutationObserver(ready);observer.observe(target,{childList:true,subtree:true});
   timer=setTimeout(fail,25000);
   instance=lib.init("inlineCheckout",{offer,...(window.tlCheckoutAttribution?.()||{})});
