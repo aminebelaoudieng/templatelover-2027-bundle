@@ -26,6 +26,62 @@ function database(){
  db.exec("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, access_hash TEXT NOT NULL, customer TEXT NOT NULL,email TEXT NOT NULL,amount INTEGER NOT NULL,currency TEXT NOT NULL,provider TEXT NOT NULL,status TEXT NOT NULL,is_test INTEGER NOT NULL,created_at TEXT NOT NULL,paid_at TEXT,downloads INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS stripe_sessions(order_id TEXT PRIMARY KEY,session_id TEXT UNIQUE NOT NULL); CREATE TABLE IF NOT EXISTS login_limits(key TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires INTEGER NOT NULL);")
  return db
 }
+
+const hotmartToken=process.env.HOTMART_HOTTOK||''
+const hotmartOffers=new Set(['ixyvdrvx',...(process.env.HOTMART_OFFER_CODES||'').split(',').map(x=>x.trim()).filter(x=>/^[A-Za-z0-9_-]{1,80}$/.test(x))])
+const liveEvents=new Set(['page_view','cta_click','checkout_view','bundle_select','bundle_deselect'])
+const pathAllowed=p=>typeof p==='string'&&/^\/(?:$|checkout$|(?:habit-goal-tracker|fitness-tracker|budget-planner)(?:\/checkout)?$)/.test(p)
+const label=(v,fallback='')=>typeof v==='string'&&/^[A-Za-z0-9 _.-]{1,80}$/.test(v)?v:fallback
+const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v)
+function liveDatabase(){
+ const d=database();
+ d.exec("CREATE TABLE IF NOT EXISTS tl_traffic(id TEXT PRIMARY KEY,session_hash TEXT NOT NULL,event TEXT NOT NULL,page TEXT NOT NULL,target TEXT NOT NULL,source TEXT NOT NULL,medium TEXT NOT NULL,campaign TEXT NOT NULL,created_at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS tl_traffic_time ON tl_traffic(created_at); CREATE TABLE IF NOT EXISTS tl_hotmart_orders(transaction_id TEXT PRIMARY KEY,offer_code TEXT NOT NULL,product TEXT NOT NULL,status TEXT NOT NULL,amount REAL NOT NULL,currency TEXT NOT NULL,source TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,event_id TEXT NOT NULL); CREATE INDEX IF NOT EXISTS tl_hotmart_time ON tl_hotmart_orders(created_at); CREATE TABLE IF NOT EXISTS tl_hotmart_events(event_id TEXT PRIMARY KEY,received_at INTEGER NOT NULL);");
+ return d
+}
+async function liveTrack(req){
+ const v=await body(req);
+ if(!uuid(v?.id)||!uuid(v?.session)||!liveEvents.has(v?.event)||!pathAllowed(v?.page)||(v.target&&!pathAllowed(v.target)))throw Object.assign(Error('Invalid analytics event'),{status:400})
+ const d=liveDatabase(),now=Date.now();
+ d.prepare('DELETE FROM tl_traffic WHERE created_at<?').run(now-90*86400000)
+ d.prepare('INSERT OR IGNORE INTO tl_traffic VALUES(?,?,?,?,?,?,?,?,?)').run(v.id,hash(v.session),v.event,v.page,v.target||'',label(v.source,'direct'),label(v.medium),label(v.campaign),now)
+}
+async function readWebhook(req){
+ if(!hotmartToken||!timingSafeEqual(Buffer.from(hash(String(req.headers['x-hotmart-hottok']||'')),'hex'),Buffer.from(hash(hotmartToken),'hex')))throw Object.assign(Error('Invalid webhook token'),{status:401});
+ let size=0,chunks=[];for await(const c of req){size+=c.length;if(size>262144)throw Object.assign(Error('Webhook too large'),{status:413});chunks.push(c)}
+ let v;try{v=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw Object.assign(Error('Invalid event'),{status:400})}
+ const map={PURCHASE_APPROVED:'paid',PURCHASE_COMPLETE:'paid',PURCHASE_BILLET_PRINTED:'pending',PURCHASE_DELAYED:'pending',PURCHASE_CANCELED:'cancelled',PURCHASE_EXPIRED:'cancelled',PURCHASE_REFUNDED:'refunded',PURCHASE_CHARGEBACK:'chargeback',PURCHASE_PROTEST:'disputed'};
+ if(v?.version!=='2.0.0'||!map[v.event])return {ignored:true};
+ const p=v.data?.purchase,product=v.data?.product,offer=p?.offer?.code;
+ if(!hotmartOffers.has(offer)||product?.is_physical_product===true)return {ignored:true};
+ const id=String(p?.transaction||''),eventId=String(v.id||''),stamp=Number(v.creation_date),amount=Number(p?.full_price?.value??p?.price?.value),currency=String(p?.full_price?.currency_value||p?.price?.currency_value||'').toUpperCase();
+ if(!/^[A-Za-z0-9_-]{1,100}$/.test(id)||!eventId||eventId.length>200||!Number.isFinite(stamp)||stamp<0||stamp>Date.now()+86400000||!Number.isFinite(amount)||amount<0||amount>1e9||!/^[A-Z]{3}$/.test(currency))throw Object.assign(Error('Invalid purchase data'),{status:400});
+ const d=liveDatabase(),status=map[v.event],source=label(p?.origin?.xcod)||label(p?.origin?.src)||label(p?.origin?.sck)||'unattributed';
+ d.exec('BEGIN IMMEDIATE');
+ try{
+  const inserted=d.prepare('INSERT OR IGNORE INTO tl_hotmart_events VALUES(?,?)').run(eventId,Date.now());
+  if(!inserted.changes){d.exec('COMMIT');return {duplicate:true}}
+  const old=d.prepare('SELECT * FROM tl_hotmart_orders WHERE transaction_id=?').get(id);
+  const terminal=new Set(['refunded','chargeback']);const isTerminal=terminal.has(status);
+  const priority={pending:0,cancelled:1,paid:2,disputed:3,refunded:4,chargeback:5};
+  if(!old||(old.offer_code===offer&&(!terminal.has(old.status)||isTerminal)&&(stamp>old.updated_at||(stamp===old.updated_at&&priority[status]>=priority[old.status]))&&!(old.status==='paid'&&status==='pending'))){
+   d.prepare('INSERT INTO tl_hotmart_orders VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(transaction_id) DO UPDATE SET product=excluded.product,status=excluded.status,amount=excluded.amount,currency=excluded.currency,source=CASE WHEN excluded.source=\'unattributed\' THEN tl_hotmart_orders.source ELSE excluded.source END,updated_at=excluded.updated_at,event_id=excluded.event_id').run(id,offer,String(product?.name||'TemplateLover product').slice(0,200),status,amount,currency,source,old?.created_at??stamp,stamp,eventId);
+  }
+  d.exec('COMMIT');return {received:true};
+ }catch(e){d.exec('ROLLBACK');throw e}
+}
+function liveReport(req){
+ const params=new URL(req.url,'http://localhost').searchParams,days=[7,30,90].includes(Number(params.get('days')))?Number(params.get('days')):30,d=liveDatabase(),since=Date.now()-days*86400000;
+ d.prepare('DELETE FROM tl_traffic WHERE created_at<?').run(Date.now()-90*86400000)
+ const sums="COUNT(DISTINCT CASE WHEN event='page_view' THEN session_hash END) AS visitors, SUM(CASE WHEN event='page_view' THEN 1 ELSE 0 END) AS pageviews, COUNT(DISTINCT CASE WHEN event='cta_click' THEN session_hash END) AS clickers, SUM(CASE WHEN event='cta_click' THEN 1 ELSE 0 END) AS clicks, COUNT(DISTINCT CASE WHEN event='checkout_view' THEN session_hash END) AS checkout_visitors, SUM(CASE WHEN event='bundle_select' THEN 1 ELSE 0 END) AS upgrades";
+ const totals=d.prepare('SELECT '+sums+' FROM tl_traffic WHERE created_at>=?').get(since);
+ const sources=d.prepare('SELECT source,medium,campaign,'+sums+' FROM tl_traffic WHERE created_at>=? GROUP BY source,medium,campaign ORDER BY visitors DESC,clicks DESC LIMIT 250').all(since);
+ const pages=d.prepare('SELECT page,'+sums+' FROM tl_traffic WHERE created_at>=? GROUP BY page ORDER BY pageviews DESC').all(since);
+ const orders=d.prepare('SELECT transaction_id,product,offer_code,status,amount,currency,source,created_at,updated_at FROM tl_hotmart_orders WHERE created_at>=? ORDER BY created_at DESC LIMIT 250').all(since);
+ const orderCounts=d.prepare('SELECT status,COUNT(*) AS count FROM tl_hotmart_orders WHERE created_at>=? GROUP BY status').all(since);
+ const revenue=d.prepare("SELECT currency,COUNT(*) AS count,SUM(amount) AS gross FROM tl_hotmart_orders WHERE created_at>=? AND status='paid' GROUP BY currency").all(since);
+ return {days,totals,sources,pages,orders,orderCounts,revenue,webhookConfigured:!!hotmartToken,offerCodes:[...hotmartOffers],limit:250};
+}
+
 const limits=new Map()
 function allow(key,max,ms){const now=Date.now();if(limits.size>5000)for(const [k,v] of limits)if(v.until<now)limits.delete(k);let v=limits.get(key);if(!v||v.until<now){limits.set(key,{count:1,until:now+ms});return true}return ++v.count<=max}
 function json(res,code,body,extra={}){res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow',...extra});res.end(JSON.stringify(body))}
@@ -111,6 +167,8 @@ export async function handleCommerce(req,res,pathname){
  if(!pathname.startsWith('/api/commerce/'))return false
  const p=pathname.slice('/api/commerce'.length),m=req.method,reply=(code,value,headers)=>{json(res,code,value,headers);return true}
  try{
+ if(p==='/hotmart/webhook'&&m==='POST'){if(!hotmartToken||!authReady)return reply(503,{error:'Hotmart webhook not configured'});return reply(200,await readWebhook(req))}
+ if(p==='/track'&&m==='POST'){if(!authReady)return reply(503,{error:'Analytics storage not configured'});if(req.headers.origin!==origin)return reply(403,{error:'Origin not allowed'});if(!allow('track:'+req.socket.remoteAddress,300,60000))return reply(429,{error:'Try again later'});await liveTrack(req);return reply(200,{ok:true})}
  if(p==='/config'&&m==='GET')return reply(200,{mode:enabled?(useStripe?'stripe':'test'):authReady?'admin-only':'disabled',provider:useStripe?'stripe':'manual',price:2499,currency:'USD'})
  if(!enabled&&!p.startsWith('/admin/'))return reply(503,{error:'Checkout is not open. Test mode is not configured.'})
  if(p.startsWith('/admin/')&&!authReady)return reply(503,{error:'Administrator access is not configured.'})
@@ -146,6 +204,7 @@ export async function handleCommerce(req,res,pathname){
  if(p.startsWith('/admin/')){
   if(!authorized(req))return reply(401,{error:'Sign in required'})
   if(p==='/admin/session'&&m==='GET')return reply(200,{ok:true})
+  if(p==='/admin/live'&&m==='GET')return reply(200,liveReport(req))
   if(p==='/admin/logout'&&m==='POST'){database().prepare('DELETE FROM sessions WHERE token_hash=?').run(sessionHash(session(req)));return reply(200,{ok:true},{'Set-Cookie':cookie('',0)})}
   if(p==='/admin/orders'&&m==='GET')return reply(200,{orders:database().prepare('SELECT id,customer,email,amount,currency,provider,status,is_test,created_at,paid_at,downloads FROM orders ORDER BY created_at DESC').all()})
   const match=p.match(/^\/admin\/orders\/(TL-T-[A-F0-9]{16})\/status$/)
