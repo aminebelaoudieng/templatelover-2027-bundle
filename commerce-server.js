@@ -60,9 +60,9 @@ async function saveOfferSettings(req){
  const d=liveDatabase();d.exec('BEGIN IMMEDIATE');
  try{
   const previous=offerSettings();
+  for(const k of productKeys)if(previous[k])d.prepare('INSERT OR IGNORE INTO tl_offer_history VALUES(?,?)').run(previous[k],k);
   for(const k of productKeys){
-   const code=offers[k],old=previous[k];
-   if(old)d.prepare('INSERT OR IGNORE INTO tl_offer_history VALUES(?,?)').run(old,k);
+   const code=offers[k];
    if(code){const existing=d.prepare('SELECT product FROM tl_offer_history WHERE code=?').get(code);if(existing&&existing.product!==k)throw Object.assign(Error('This code was assigned to a different product. Use a new offer code.'),{status:409});d.prepare('INSERT OR IGNORE INTO tl_offer_history VALUES(?,?)').run(code,k);}
   }
   for(const k of productKeys)d.prepare('INSERT INTO tl_offer_settings VALUES(?,?,?) ON CONFLICT(product) DO UPDATE SET code=excluded.code,updated_at=excluded.updated_at').run(k,offers[k],Date.now());

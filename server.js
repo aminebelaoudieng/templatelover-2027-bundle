@@ -40,7 +40,7 @@ export const server = http.createServer(async (req, res) => {
     'X-Frame-Options': 'DENY',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
     'X-Robots-Tag': 'noindex, nofollow',
-    'Cache-Control': pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+    'Cache-Control': pathname.startsWith('/assets/') && !/\/(?:tl-tracking-v\d+\.js|index-cpanel-media-v\d+\.js)$/.test(pathname) ? 'public, max-age=31536000, immutable' : 'no-cache',
   }
   if (extname(target) === '.mp4') {
     headers['Accept-Ranges'] = 'bytes'
