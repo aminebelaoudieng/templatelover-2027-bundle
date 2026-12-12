@@ -16,13 +16,13 @@ export const server = http.createServer(async (req, res) => {
   let pathname
   try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname) }
   catch { res.writeHead(400).end(); return }
-  if (pathname === '/healthz' && req.method === 'GET') { const h=commerceHealth(); res.writeHead(h.ok?200:503, {'Content-Type':'application/json','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'}).end(JSON.stringify(h)); return }
+  if (pathname === '/healthz' && req.method === 'GET') { const h=commerceHealth(); res.writeHead(h.ok?200:503, {'Content-Type':'application/json','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'}).end(JSON.stringify({...h,routerRevision:'clean-products-v3'})); return }
   if (await handleCommerce(req,res,pathname)) return
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }).end(); return }
-  const legacy = {'/admin.html':'/admin','/checkout.html':'/checkout','/order.html':'/order'}[pathname]
-  if (legacy) { res.writeHead(308, { Location: legacy, 'Cache-Control': 'no-store' }).end(); return }
+  const legacy = {'/admin.html':'/admin','/checkout.html':'/checkout','/order.html':'/order','/products.html':'/products','/products/index.html':'/products','/products/':'/products'}[pathname]
+  if (legacy) { res.writeHead(308, { Location: legacy + new URL(req.url,'http://localhost').search, 'Cache-Control': 'no-store' }).end(); return }
   if (/^\/(admin|checkout|order)(\/|$)/.test(pathname)) pathname = '/index.html'
-  if (/^\/products(?:\/|\.html)?$/.test(pathname)) pathname = '/products/index.html'
+  if (pathname === '/products') pathname = '/products/index.html'
   const plannerPage = /^\/(habit-goal-tracker|fitness-tracker|budget-planner)(\/checkout)?(?:\/|\.html)?$/.exec(pathname)
   if (plannerPage) pathname = `/${plannerPage[1]}${plannerPage[2] || ''}/index.html`
   if (pathname.split('/').some(part => part.startsWith('.') || part === '..')) {
