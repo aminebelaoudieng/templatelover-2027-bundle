@@ -1,5 +1,5 @@
 (()=>{"use strict";
-const path=location.pathname.replace(/\/index\.html$/,"").replace(/\.html$/,"").replace(/\/$/,"")||"/";if(!/^\/(?:$|checkout$|(?:habit-goal-tracker|fitness-tracker|budget-planner)(?:\/checkout)?$)/.test(path))return;
+const path=location.pathname.replace(/\/index\.html$/,"").replace(/\.html$/,"").replace(/\/$/,"")||"/";if(!/^\/(?:$|products$|checkout$|(?:habit-goal-tracker|fitness-tracker|budget-planner)(?:\/checkout)?$)/.test(path))return;
 const get=(store,k)=>{try{return store.getItem(k)}catch{return null}},put=(store,k,v)=>{try{store.setItem(k,v)}catch{}};
 const clean=x=>typeof x==="string"&&/^[a-zA-Z0-9 _.-]{1,80}$/.test(x)?x:"";
 const consent=()=>get(localStorage,"tl-consent")==="yes";

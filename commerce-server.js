@@ -32,7 +32,7 @@ const hotmartOffers=new Set(['ixyvdrvx',...(process.env.HOTMART_OFFER_CODES||'')
 const liveEvents=new Set(['page_view','cta_click','checkout_view','bundle_select','bundle_deselect','interaction','heartbeat']);
 const interactionTargets=new Set(['gallery_next','gallery_previous','gallery_preview','gallery_zoom','gallery_close','product_preview','video_preview','faq_open','view_bundle','view_product','section_inside','section_how','section_faq','payment_retry']);
 const presenceWindow=45000;
-const pathAllowed=p=>typeof p==='string'&&/^\/(?:$|checkout$|(?:habit-goal-tracker|fitness-tracker|budget-planner)(?:\/checkout)?$)/.test(p)
+const pathAllowed=p=>typeof p==='string'&&/^\/(?:$|products$|checkout$|(?:habit-goal-tracker|fitness-tracker|budget-planner)(?:\/checkout)?$)/.test(p)
 const label=(v,fallback='')=>typeof v==='string'&&/^[A-Za-z0-9 _.-]{1,80}$/.test(v)?v:fallback
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v)
 function liveDatabase(){
