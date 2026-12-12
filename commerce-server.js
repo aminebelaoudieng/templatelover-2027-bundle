@@ -37,9 +37,39 @@ const label=(v,fallback='')=>typeof v==='string'&&/^[A-Za-z0-9 _.-]{1,80}$/.test
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v)
 function liveDatabase(){
  const d=database();
- d.exec("CREATE TABLE IF NOT EXISTS tl_traffic(id TEXT PRIMARY KEY,session_hash TEXT NOT NULL,event TEXT NOT NULL,page TEXT NOT NULL,target TEXT NOT NULL,source TEXT NOT NULL,medium TEXT NOT NULL,campaign TEXT NOT NULL,created_at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS tl_traffic_time ON tl_traffic(created_at); CREATE INDEX IF NOT EXISTS tl_traffic_session_time ON tl_traffic(session_hash,created_at); CREATE TABLE IF NOT EXISTS tl_presence(session_hash TEXT PRIMARY KEY,page TEXT NOT NULL,source TEXT NOT NULL,medium TEXT NOT NULL,campaign TEXT NOT NULL,device TEXT NOT NULL,last_seen INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS tl_presence_seen ON tl_presence(last_seen); CREATE TABLE IF NOT EXISTS tl_hotmart_orders(transaction_id TEXT PRIMARY KEY,offer_code TEXT NOT NULL,product TEXT NOT NULL,status TEXT NOT NULL,amount REAL NOT NULL,currency TEXT NOT NULL,source TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,event_id TEXT NOT NULL); CREATE INDEX IF NOT EXISTS tl_hotmart_time ON tl_hotmart_orders(created_at); CREATE TABLE IF NOT EXISTS tl_hotmart_events(event_id TEXT PRIMARY KEY,received_at INTEGER NOT NULL);");
+ d.exec("CREATE TABLE IF NOT EXISTS tl_traffic(id TEXT PRIMARY KEY,session_hash TEXT NOT NULL,event TEXT NOT NULL,page TEXT NOT NULL,target TEXT NOT NULL,source TEXT NOT NULL,medium TEXT NOT NULL,campaign TEXT NOT NULL,created_at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS tl_traffic_time ON tl_traffic(created_at); CREATE INDEX IF NOT EXISTS tl_traffic_session_time ON tl_traffic(session_hash,created_at); CREATE TABLE IF NOT EXISTS tl_presence(session_hash TEXT PRIMARY KEY,page TEXT NOT NULL,source TEXT NOT NULL,medium TEXT NOT NULL,campaign TEXT NOT NULL,device TEXT NOT NULL,last_seen INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS tl_presence_seen ON tl_presence(last_seen); CREATE TABLE IF NOT EXISTS tl_offer_settings(product TEXT PRIMARY KEY,code TEXT NOT NULL,updated_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS tl_offer_history(code TEXT PRIMARY KEY,product TEXT NOT NULL); CREATE TABLE IF NOT EXISTS tl_hotmart_orders(transaction_id TEXT PRIMARY KEY,offer_code TEXT NOT NULL,product TEXT NOT NULL,status TEXT NOT NULL,amount REAL NOT NULL,currency TEXT NOT NULL,source TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,event_id TEXT NOT NULL); CREATE INDEX IF NOT EXISTS tl_hotmart_time ON tl_hotmart_orders(created_at); CREATE TABLE IF NOT EXISTS tl_hotmart_events(event_id TEXT PRIMARY KEY,received_at INTEGER NOT NULL);");
  return d
 }
+
+const productKeys=['habit-goal-tracker','fitness-tracker','budget-planner','bundle'];
+const offerDefaults={'habit-goal-tracker':'','fitness-tracker':'','budget-planner':'','bundle':'ixyvdrvx'};
+function offerSettings(){
+ const d=liveDatabase(),offers={...offerDefaults};
+ for(const r of d.prepare('SELECT product,code FROM tl_offer_settings').all())if(productKeys.includes(r.product))offers[r.product]=r.code;
+ return offers;
+}
+function offerAllowed(code){
+ if(typeof code!=='string'||!code)return false;
+ return hotmartOffers.has(code)||Object.values(offerSettings()).includes(code)||!!liveDatabase().prepare('SELECT 1 FROM tl_offer_history WHERE code=?').get(code);
+}
+async function saveOfferSettings(req){
+ const value=await body(req),offers=value?.offers;
+ if(!offers||typeof offers!=='object'||Array.isArray(offers)||Object.keys(offers).length!==productKeys.length||!productKeys.every(k=>Object.hasOwn(offers,k)&&typeof offers[k]==='string'&&/^[A-Za-z0-9_-]{0,80}$/.test(offers[k])))throw Object.assign(Error('Enter offer codes only, or leave a field blank to disable that offer.'),{status:400});
+ const codes=Object.values(offers).filter(Boolean);
+ if(new Set(codes).size!==codes.length)throw Object.assign(Error('Each product must have a different offer code.'),{status:400});
+ const d=liveDatabase();d.exec('BEGIN IMMEDIATE');
+ try{
+  const previous=offerSettings();
+  for(const k of productKeys){
+   const code=offers[k],old=previous[k];
+   if(old)d.prepare('INSERT OR IGNORE INTO tl_offer_history VALUES(?,?)').run(old,k);
+   if(code){const existing=d.prepare('SELECT product FROM tl_offer_history WHERE code=?').get(code);if(existing&&existing.product!==k)throw Object.assign(Error('This code was assigned to a different product. Use a new offer code.'),{status:409});d.prepare('INSERT OR IGNORE INTO tl_offer_history VALUES(?,?)').run(code,k);}
+  }
+  for(const k of productKeys)d.prepare('INSERT INTO tl_offer_settings VALUES(?,?,?) ON CONFLICT(product) DO UPDATE SET code=excluded.code,updated_at=excluded.updated_at').run(k,offers[k],Date.now());
+  d.exec('COMMIT');return {offers:offerSettings()};
+ }catch(e){d.exec('ROLLBACK');throw e}
+}
+
 async function liveTrack(req){
  const v=await body(req),target=v?.target||'';
  if(!uuid(v?.id)||!uuid(v?.session)||!liveEvents.has(v?.event)||!pathAllowed(v?.page)||(v.event==='interaction'?!interactionTargets.has(target):v.event==='cta_click'?!pathAllowed(target):target!==''))throw Object.assign(Error('Invalid analytics event'),{status:400});
@@ -79,7 +109,7 @@ async function readWebhook(req){
  const map={PURCHASE_APPROVED:'paid',PURCHASE_COMPLETE:'paid',PURCHASE_BILLET_PRINTED:'pending',PURCHASE_DELAYED:'pending',PURCHASE_CANCELED:'cancelled',PURCHASE_EXPIRED:'cancelled',PURCHASE_REFUNDED:'refunded',PURCHASE_CHARGEBACK:'chargeback',PURCHASE_PROTEST:'disputed'};
  if(v?.version!=='2.0.0'||!map[v.event])return {ignored:true};
  const p=v.data?.purchase,product=v.data?.product,offer=p?.offer?.code;
- if(!hotmartOffers.has(offer)||product?.is_physical_product===true)return {ignored:true};
+ if(!offerAllowed(offer)||product?.is_physical_product===true)return {ignored:true};
  const id=String(p?.transaction||''),eventId=String(v.id||''),stamp=Number(v.creation_date),amount=Number(p?.full_price?.value??p?.price?.value),currency=String(p?.full_price?.currency_value||p?.price?.currency_value||'').toUpperCase();
  if(!/^[A-Za-z0-9_-]{1,100}$/.test(id)||!eventId||eventId.length>200||!Number.isFinite(stamp)||stamp<0||stamp>Date.now()+86400000||!Number.isFinite(amount)||amount<0||amount>1e9||!/^[A-Z]{3}$/.test(currency))throw Object.assign(Error('Invalid purchase data'),{status:400});
  const d=liveDatabase(),status=map[v.event],source=label(p?.origin?.xcod)||label(p?.origin?.src)||label(p?.origin?.sck)||'unattributed';
@@ -106,7 +136,7 @@ function liveReport(req){
  const orders=d.prepare('SELECT transaction_id,product,offer_code,status,amount,currency,source,created_at,updated_at FROM tl_hotmart_orders WHERE created_at>=? ORDER BY created_at DESC LIMIT 250').all(since);
  const orderCounts=d.prepare('SELECT status,COUNT(*) AS count FROM tl_hotmart_orders WHERE created_at>=? GROUP BY status').all(since);
  const revenue=d.prepare("SELECT currency,COUNT(*) AS count,SUM(amount) AS gross FROM tl_hotmart_orders WHERE created_at>=? AND status='paid' GROUP BY currency").all(since);
- return {days,totals,sources,pages,orders,orderCounts,revenue,webhookConfigured:!!hotmartToken,offerCodes:[...hotmartOffers],limit:250};
+ return {days,totals,sources,pages,orders,orderCounts,revenue,webhookConfigured:!!hotmartToken,offerCodes:[...new Set([...hotmartOffers,...Object.values(offerSettings()).filter(Boolean)])],limit:250};
 }
 
 const limits=new Map()
@@ -196,6 +226,7 @@ export async function handleCommerce(req,res,pathname){
  try{
  if(p==='/hotmart/webhook'&&m==='POST'){if(!hotmartToken||!authReady)return reply(503,{error:'Hotmart webhook not configured'});return reply(200,await readWebhook(req))}
  if(p==='/track'&&m==='POST'){if(!authReady)return reply(503,{error:'Analytics storage not configured'});if(req.headers.origin!==origin)return reply(403,{error:'Origin not allowed'});if(!allow('track:'+req.socket.remoteAddress,1200,60000))return reply(429,{error:'Try again later'});await liveTrack(req);return reply(200,{ok:true})}
+ if(p==='/offers'&&m==='GET'){if(!authReady)return reply(503,{error:'Checkout configuration unavailable'});return reply(200,{offers:offerSettings()})}
  if(p==='/config'&&m==='GET')return reply(200,{mode:enabled?(useStripe?'stripe':'test'):authReady?'admin-only':'disabled',provider:useStripe?'stripe':'manual',price:2499,currency:'USD'})
  if(!enabled&&!p.startsWith('/admin/'))return reply(503,{error:'Checkout is not open. Test mode is not configured.'})
  if(p.startsWith('/admin/')&&!authReady)return reply(503,{error:'Administrator access is not configured.'})
@@ -233,6 +264,8 @@ export async function handleCommerce(req,res,pathname){
   if(p==='/admin/session'&&m==='GET')return reply(200,{ok:true})
   if(p==='/admin/live'&&m==='GET')return reply(200,liveReport(req))
   if(p==='/admin/realtime'&&m==='GET')return reply(200,realtimeReport(req))
+  if(p==='/admin/offers'&&m==='GET')return reply(200,{offers:offerSettings()})
+  if(p==='/admin/offers'&&m==='POST')return reply(200,await saveOfferSettings(req))
   if(p==='/admin/logout'&&m==='POST'){database().prepare('DELETE FROM sessions WHERE token_hash=?').run(sessionHash(session(req)));return reply(200,{ok:true},{'Set-Cookie':cookie('',0)})}
   if(p==='/admin/orders'&&m==='GET')return reply(200,{orders:database().prepare('SELECT id,customer,email,amount,currency,provider,status,is_test,created_at,paid_at,downloads FROM orders ORDER BY created_at DESC').all()})
   const match=p.match(/^\/admin\/orders\/(TL-T-[A-F0-9]{16})\/status$/)
