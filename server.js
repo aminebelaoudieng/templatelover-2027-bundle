@@ -22,7 +22,8 @@ export const server = http.createServer(async (req, res) => {
   const legacy = {'/admin.html':'/admin','/checkout.html':'/checkout','/order.html':'/order'}[pathname]
   if (legacy) { res.writeHead(308, { Location: legacy, 'Cache-Control': 'no-store' }).end(); return }
   if (/^\/(admin|checkout|order)(\/|$)/.test(pathname)) pathname = '/index.html'
-  if (/^\/habit-goal-tracker(?:\/|\.html)?$/.test(pathname)) pathname = '/habit-goal-tracker/index.html'
+  const plannerPage = /^\/(habit-goal-tracker|fitness-tracker|budget-planner)(?:\/|\.html)?$/.exec(pathname)
+  if (plannerPage) pathname = `/${plannerPage[1]}/index.html`
   if (pathname.split('/').some(part => part.startsWith('.') || part === '..')) {
     res.writeHead(404).end(); return
   }
