@@ -67,6 +67,15 @@ function RealtimeView({data,error,loading,visitor,setVisitor}){
   !data.webhookConfigured?panel(el('p',{className:'tl-muted'},'Hotmart webhook not yet configured. Purchase updates will appear only after verified notifications arrive.')):null);
 }
 
+function HotmartOfferSettings(){
+ const products=[['habit-goal-tracker','Habit & Goal Tracker','$9.99'],['fitness-tracker','Weight Loss & Fitness Tracker','$9.99'],['budget-planner','Monthly Budget Planner','$9.99'],['bundle','2027 Life Reset Bundle','$24.99']];
+ const [offers,setOffers]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState(false);
+ useEffect(()=>{let active=true;api('/admin/offers').then(d=>{if(active)setOffers(d.offers)}).catch(e=>{if(active)setError(message(e))});return()=>{active=false}},[]);
+ async function submit(e){e.preventDefault();setBusy(true);setError('');setSaved(false);try{const d=await post('/admin/offers',{offers:Object.fromEntries(products.map(([k])=>[k,offers[k].trim()]))});setOffers(d.offers);setSaved(true)}catch(e){setError(message(e))}finally{setBusy(false)}}
+ return panel(el('h2',null,'Hotmart offers'),el('p',{className:'tl-muted'},'Enter the public offer code from Hotmart → Pricing and offers. Each code must correspond to the correct product and one-time price. An empty field disables that checkout. Changes apply to new checkout loads immediately.'),
+  notice(error),offers?el('form',{className:'tl-form',onSubmit:submit},products.map(([k,title,price])=>el('label',{className:'tl-field',key:k},title+' · '+price+' USD',el('input',{type:'text',value:offers[k]??'',placeholder:'Offer code',maxLength:80,pattern:'[A-Za-z0-9_\\-]*',autoComplete:'off',spellCheck:false,disabled:busy,onChange:e=>{setOffers(v=>({...v,[k]:e.target.value}));setSaved(false)}}))),el('p',{className:'tl-muted'},'Verify the product and price in Hotmart before saving. A previously used code remains valid for incoming refunds and order updates; it cannot be reassigned to another product.'),el('button',{type:'submit',className:'tl-btn primary',disabled:busy},busy?'Saving…':'Save offer codes'),saved?el('p',{role:'status',className:'tl-info'},'Saved. The checkout will use the updated codes on its next load.'):null):el('p',{className:'tl-muted'},error?'Settings could not load. Refresh this page.':'Loading offers…'));
+}
+
 function LiveAdminContent({tab,detail,data,loading,period,navigate}){
  if(!data)return panel(el('h2',null,loading?'Loading store data…':'Store data unavailable'),el('p',{className:'tl-muted'},'Refresh the dashboard once the server is available. No sample sales are shown.'));
  const n=v=>(Number(v)||0).toLocaleString('en-US'),fmt=(a,c)=>{try{return new Intl.NumberFormat('en-US',{style:'currency',currency:c}).format(a)}catch{return n(a)+' '+c}},t=data.totals||{},counts=Object.fromEntries((data.orderCounts||[]).map(x=>[x.status,x.count])),orders=data.orders||[];
@@ -83,7 +92,7 @@ function LiveAdminContent({tab,detail,data,loading,period,navigate}){
  if(tab==='analytics')return el('div',{className:'tl-stack'},metrics(),traffic(),pages());
  if(tab==='customers')return panel(el('h2',null,'Customers'),el('p',{className:'tl-muted'},'Hotmart manages buyer identities and contact information. TemplateLover stores transaction references only for live orders. View customer records in your Hotmart account.'),el('a',{className:'tl-btn secondary',href:'https://app.hotmart.com/',target:'_blank',rel:'noopener noreferrer'},'Open Hotmart'));
  if(tab==='products')return el('div',{className:'tl-stack'},...[[ '2027 Life Reset Bundle','$24.99','/','/images/hero-bundle.webp'],['Habit & Goal Tracker','$9.99','/habit-goal-tracker','/images/habits/03.png'],['Weight Loss & Fitness Tracker','$9.99','/fitness-tracker','/images/fitness/01.webp'],['Monthly Budget Planner','$9.99','/budget-planner','/images/budget/01.png']].map(([title,price,url,img])=>panel(el('div',{className:'tl-product-admin'},el('img',{src:img,alt:title}),el('div',null,el('h2',null,title),el('strong',{className:'tl-big'},price+' USD'),el('p',{className:'tl-muted'},'PDF access guide with Google Sheets links · one-time payment'),link('View storefront',url))))));
- if(tab==='settings')return el('div',{className:'tl-stack'},panel(el('h2',null,'Hotmart notifications'),el('p',null,data.webhookConfigured?'Webhook token configured. Confirm delivery with a real notification.':'Webhook token not configured on the server.'),el('p',{className:'tl-muted'},location.origin+'/api/commerce/hotmart/webhook'),el('p',{className:'tl-muted'},'Offer allowlist: '+(data.offerCodes||[]).join(', '))),panel(el('h2',null,'Storage & authentication'),el('p',null,'Authenticated Node backend · private SQLite storage.'),el('p',{className:'tl-muted'},'Keep the existing cPanel environment and persistent database. No credentials are exposed to this dashboard.')),panel(el('h2',null,'Delivery'),el('p',null,'Hotmart provides the purchased PDF access guide. Upload each product guide to its own offer. Support: support@templatelover.com.')));
+ if(tab==='settings')return el('div',{className:'tl-stack'},el(HotmartOfferSettings),panel(el('h2',null,'Hotmart notifications'),el('p',null,data.webhookConfigured?'Webhook token configured. Confirm delivery with a real notification.':'Webhook token not configured on the server.'),el('p',{className:'tl-muted'},location.origin+'/api/commerce/hotmart/webhook'),el('p',{className:'tl-muted'},'Offer allowlist: '+(data.offerCodes||[]).join(', '))),panel(el('h2',null,'Storage & authentication'),el('p',null,'Authenticated Node backend · private SQLite storage.'),el('p',{className:'tl-muted'},'Keep the existing cPanel environment and persistent database. No credentials are exposed to this dashboard.')),panel(el('h2',null,'Delivery'),el('p',null,'Hotmart provides the purchased PDF access guide. Upload each product guide to its own offer. Support: support@templatelover.com.')));
  return el('div',{className:'tl-stack'},metrics(),sales(),revenue(),traffic(),orderRows(true));
 }
 function Admin({mode}){
@@ -162,9 +171,10 @@ function HotmartCheckout(){
   target.style.width='100%';
   root.replaceChildren(target);
   setError('');setLoading(true);
-  loadHotmartScript().then(lib=>{
-   if(!active)return;
-   return Promise.resolve(lib.init('inlineCheckout',{offer:'ixyvdrvx',...(window.tlCheckoutAttribution?.()||{})}).mount('#'+target.id));
+  api('/offers').then(async cfg=>{
+   if(!active)return;const offer=cfg.offers?.bundle;if(!offer)throw Error('Bundle checkout is not configured.');
+   const lib=await loadHotmartScript();if(!active)return;
+   return Promise.resolve(lib.init('inlineCheckout',{offer,...(window.tlCheckoutAttribution?.()||{})}).mount('#'+target.id));
   }).then(()=>{if(active)setLoading(false)}).catch(e=>{if(active){setError(message(e));setLoading(false)}});
   return()=>{active=false;target.remove()};
  },[attempt]);
