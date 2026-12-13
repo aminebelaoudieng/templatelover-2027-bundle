@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, createHash, createHmac, timingSafeEqual, scryptSync } from 'node:crypto'
-import { mkdirSync, chmodSync, readFileSync } from 'node:fs'
+import { mkdirSync, chmodSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -38,6 +38,7 @@ const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9
 function liveDatabase(){
  const d=database();
  d.exec("CREATE TABLE IF NOT EXISTS tl_traffic(id TEXT PRIMARY KEY,session_hash TEXT NOT NULL,event TEXT NOT NULL,page TEXT NOT NULL,target TEXT NOT NULL,source TEXT NOT NULL,medium TEXT NOT NULL,campaign TEXT NOT NULL,created_at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS tl_traffic_time ON tl_traffic(created_at); CREATE INDEX IF NOT EXISTS tl_traffic_session_time ON tl_traffic(session_hash,created_at); CREATE TABLE IF NOT EXISTS tl_presence(session_hash TEXT PRIMARY KEY,page TEXT NOT NULL,source TEXT NOT NULL,medium TEXT NOT NULL,campaign TEXT NOT NULL,device TEXT NOT NULL,last_seen INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS tl_presence_seen ON tl_presence(last_seen); CREATE TABLE IF NOT EXISTS tl_offer_settings(product TEXT PRIMARY KEY,code TEXT NOT NULL,updated_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS tl_offer_history(code TEXT PRIMARY KEY,product TEXT NOT NULL); CREATE TABLE IF NOT EXISTS tl_hotmart_orders(transaction_id TEXT PRIMARY KEY,offer_code TEXT NOT NULL,product TEXT NOT NULL,status TEXT NOT NULL,amount REAL NOT NULL,currency TEXT NOT NULL,source TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,event_id TEXT NOT NULL); CREATE INDEX IF NOT EXISTS tl_hotmart_time ON tl_hotmart_orders(created_at); CREATE TABLE IF NOT EXISTS tl_hotmart_events(event_id TEXT PRIMARY KEY,received_at INTEGER NOT NULL);");
+ d.exec("CREATE TABLE IF NOT EXISTS tl_delivery_attempts(ref TEXT PRIMARY KEY, browser_hash TEXT NOT NULL, product_key TEXT NOT NULL, offer_code TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, transaction_id TEXT UNIQUE); CREATE INDEX IF NOT EXISTS tl_delivery_browser ON tl_delivery_attempts(browser_hash,expires_at);");
  return d
 }
 
@@ -102,6 +103,57 @@ function realtimeReport(req){
  const journey=p?d.prepare('SELECT '+columns+' FROM tl_traffic WHERE substr(session_hash,1,16)=? AND created_at>=? ORDER BY created_at DESC,rowid DESC LIMIT 100').all(p,activitySince):[];
  return {now,windowSeconds:presenceWindow/1000,activityWindowMinutes:60,active,checkout:pages.filter(r=>r.page.endsWith('/checkout')).reduce((a,r)=>a+r.count,0),pages,sources,sessions,recent,purchases,journey,visitor:p,webhookConfigured:!!hotmartToken};
 }
+
+const deliveryFiles={'habit-goal-tracker':'habit-goal-tracker.pdf','fitness-tracker':'fitness-tracker.pdf','budget-planner':'budget-planner.pdf',bundle:'bundle.pdf'};
+const deliveryProductIds={'habit-goal-tracker':'7887848','fitness-tracker':'9236451','budget-planner':'9236485',bundle:'9228132'};
+const deliveryLifetime=7*86400000;
+const deliveryEnabled=()=>authReady&&!!hotmartToken&&process.env.HOTMART_DIRECT_DELIVERY==='true';
+const buyerCookie=req=>{const v=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('tl_buyer='))?.slice(9);return /^[A-Za-z0-9_-]{43}$/.test(v||'')?v:null};
+const buyerCookieHeader=v=>'tl_buyer='+v+'; Path=/api/commerce/hotmart; HttpOnly; SameSite=Lax; Max-Age='+Math.floor(deliveryLifetime/1000)+(localHttp?'':'; Secure');
+const refValid=v=>typeof v==='string'&&/^tl_[a-f0-9]{40}$/.test(v);
+function privateGuide(key){
+ if(!Object.hasOwn(deliveryFiles,key))return null;
+ try{
+  const realData=realpathSync(data), realRoot=realpathSync(root);
+  if(realData===realRoot||realRoot.startsWith(realData+sep)||realData.startsWith(resolve(realRoot,'dist')+sep)||realData===resolve(realRoot,'dist')||realData.split(sep).some(p=>p==='public_html'||p==='public'))return null;
+  const dir=realpathSync(resolve(realData,'delivery'));
+  if(!dir.startsWith(realData+sep))return null;
+  const file=realpathSync(resolve(dir,deliveryFiles[key])),stat=statSync(file);
+  if(!file.startsWith(dir+sep)||!stat.isFile()||stat.size<5||stat.size>25*1024*1024)return null;
+  return file;
+ }catch{return null}
+}
+async function createDeliveryAttempt(req){
+ const v=await body(req),key=v?.product;
+ if(!productKeys.includes(key))throw Object.assign(Error('Invalid product'),{status:400});
+ const offer=offerSettings()[key];if(!offer)throw Object.assign(Error('Offer unavailable'),{status:409});
+ const browser=buyerCookie(req)||token(),ref='tl_'+randomBytes(20).toString('hex'),now=Date.now(),d=liveDatabase();
+ d.prepare('DELETE FROM tl_delivery_attempts WHERE expires_at<=?').run(now);
+ const total=d.prepare('SELECT COUNT(*) AS n FROM tl_delivery_attempts WHERE browser_hash=? AND created_at>?').get(hash(browser),now-3600000).n;
+ if(total>=60)throw Object.assign(Error('Too many checkout attempts'),{status:429});
+ d.prepare('INSERT INTO tl_delivery_attempts(ref,browser_hash,product_key,offer_code,created_at,expires_at) VALUES(?,?,?,?,?,?)').run(ref,hash(browser),key,offer,now,now+deliveryLifetime);
+ return {ref,offer,browser};
+}
+function bindDelivery(d,p,product,id,offer,status){
+ const ref=p?.origin?.sck;
+ if(!refValid(ref)||!['pending','paid'].includes(status))return;
+ const attempt=d.prepare('SELECT * FROM tl_delivery_attempts WHERE ref=? AND offer_code=? AND expires_at>?').get(ref,offer,Date.now());
+ if(!attempt||String(product?.id||'')!==deliveryProductIds[attempt.product_key]||attempt.transaction_id&&attempt.transaction_id!==id)return;
+ const existing=d.prepare('SELECT ref FROM tl_delivery_attempts WHERE transaction_id=?').get(id);
+ if(existing&&existing.ref!==ref)return;
+ d.prepare('UPDATE tl_delivery_attempts SET transaction_id=? WHERE ref=? AND (transaction_id IS NULL OR transaction_id=?)').run(id,ref,id);
+}
+function buyerOrders(req,ref){
+ const browser=buyerCookie(req);if(!browser)return [];
+ const d=liveDatabase(),args=[hash(browser),Date.now()];
+ let sql="SELECT a.ref,a.product_key,a.offer_code,a.transaction_id,o.status FROM tl_delivery_attempts a LEFT JOIN tl_hotmart_orders o ON o.transaction_id=a.transaction_id AND o.offer_code=a.offer_code WHERE a.browser_hash=? AND a.expires_at>?";
+ if(ref){sql+=' AND a.ref=?';args.push(ref)}
+ return d.prepare(sql+' ORDER BY a.created_at DESC LIMIT 60').all(...args);
+}
+function deliveryStatus(req,ref){
+ return buyerOrders(req,ref).map(r=>({ref:r.ref,product:r.product_key,status:r.status||'awaiting',download:r.status==='paid'&&!!privateGuide(r.product_key)?'/api/commerce/hotmart/download/'+r.ref:null}));
+}
+
 async function readWebhook(req){
  if(!hotmartToken||!timingSafeEqual(Buffer.from(hash(String(req.headers['x-hotmart-hottok']||'')),'hex'),Buffer.from(hash(hotmartToken),'hex')))throw Object.assign(Error('Invalid webhook token'),{status:401});
  let size=0,chunks=[];for await(const c of req){size+=c.length;if(size>262144)throw Object.assign(Error('Webhook too large'),{status:413});chunks.push(c)}
@@ -112,7 +164,7 @@ async function readWebhook(req){
  if(!offerAllowed(offer)||product?.is_physical_product===true)return {ignored:true};
  const id=String(p?.transaction||''),eventId=String(v.id||''),stamp=Number(v.creation_date),amount=Number(p?.full_price?.value??p?.price?.value),currency=String(p?.full_price?.currency_value||p?.price?.currency_value||'').toUpperCase();
  if(!/^[A-Za-z0-9_-]{1,100}$/.test(id)||!eventId||eventId.length>200||!Number.isFinite(stamp)||stamp<0||stamp>Date.now()+86400000||!Number.isFinite(amount)||amount<0||amount>1e9||!/^[A-Z]{3}$/.test(currency))throw Object.assign(Error('Invalid purchase data'),{status:400});
- const d=liveDatabase(),status=map[v.event],source=label(p?.origin?.xcod)||label(p?.origin?.src)||label(p?.origin?.sck)||'unattributed';
+ const d=liveDatabase(),status=map[v.event],source=label(p?.origin?.xcod)||label(p?.origin?.src)||(!refValid(p?.origin?.sck)&&label(p?.origin?.sck))||'unattributed';
  d.exec('BEGIN IMMEDIATE');
  try{
   const inserted=d.prepare('INSERT OR IGNORE INTO tl_hotmart_events VALUES(?,?)').run(eventId,Date.now());
@@ -123,6 +175,7 @@ async function readWebhook(req){
   if(!old||(old.offer_code===offer&&(!terminal.has(old.status)||isTerminal)&&(stamp>old.updated_at||(stamp===old.updated_at&&priority[status]>=priority[old.status]))&&!(old.status==='paid'&&status==='pending'))){
    d.prepare('INSERT INTO tl_hotmart_orders VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(transaction_id) DO UPDATE SET product=excluded.product,status=excluded.status,amount=excluded.amount,currency=excluded.currency,source=CASE WHEN excluded.source=\'unattributed\' THEN tl_hotmart_orders.source ELSE excluded.source END,updated_at=excluded.updated_at,event_id=excluded.event_id').run(id,offer,String(product?.name||'TemplateLover product').slice(0,200),status,amount,currency,source,old?.created_at??stamp,stamp,eventId);
   }
+  if(deliveryEnabled())bindDelivery(d,p,product,id,offer,status);
   d.exec('COMMIT');return {received:true};
  }catch(e){d.exec('ROLLBACK');throw e}
 }
@@ -225,6 +278,32 @@ export async function handleCommerce(req,res,pathname){
  const p=pathname.slice('/api/commerce'.length),m=req.method,reply=(code,value,headers)=>{json(res,code,value,headers);return true}
  try{
  if(p==='/hotmart/webhook'&&m==='POST'){if(!hotmartToken||!authReady)return reply(503,{error:'Hotmart webhook not configured'});return reply(200,await readWebhook(req))}
+ if(p==='/hotmart/attempt'&&m==='POST'){
+  if(!deliveryEnabled())return reply(503,{error:'Direct delivery is not configured'});
+  if(req.headers.origin!==origin)return reply(403,{error:'Origin not allowed'});
+  if(!allow('delivery-attempt:'+req.socket.remoteAddress,600,60000))return reply(429,{error:'Try again later'});
+  const a=await createDeliveryAttempt(req);
+  return reply(201,{ref:a.ref,offer:a.offer},{'Set-Cookie':buyerCookieHeader(a.browser)});
+ }
+ if(p==='/hotmart/status'&&m==='GET'){
+  if(!deliveryEnabled())return reply(200,{enabled:false,orders:[]});
+  if(!allow('delivery-status:'+req.socket.remoteAddress,3000,60000))return reply(429,{error:'Try again later'});
+  const ref=new URL(req.url,'http://localhost').searchParams.get('ref');
+  if(ref&&!refValid(ref))return reply(400,{error:'Invalid reference'});
+  return reply(200,{enabled:true,orders:deliveryStatus(req,ref)});
+ }
+ const guideMatch=p.match(/^\/hotmart\/download\/(tl_[a-f0-9]{40})$/);
+ if(guideMatch&&m==='GET'){
+  if(!deliveryEnabled())return reply(404,{error:'Not found'});
+  const row=buyerOrders(req,guideMatch[1])[0];
+  if(!row)return reply(404,{error:'Not found'});
+  if(row.status!=='paid')return reply(403,{error:'Payment not confirmed'});
+  const path=privateGuide(row.product_key);
+  if(!path)return reply(503,{error:'Download unavailable; use your Hotmart purchase email'});
+  const pdf=readFileSync(path);
+  if(pdf.subarray(0,5).toString()!=='%PDF-')return reply(503,{error:'Download unavailable; use your Hotmart purchase email'});
+  res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':pdf.length,'Content-Disposition':'attachment; filename="TemplateLover-'+deliveryFiles[row.product_key]+'"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});res.end(pdf);return true;
+ }
  if(p==='/track'&&m==='POST'){if(!authReady)return reply(503,{error:'Analytics storage not configured'});if(req.headers.origin!==origin)return reply(403,{error:'Origin not allowed'});if(!allow('track:'+req.socket.remoteAddress,1200,60000))return reply(429,{error:'Try again later'});await liveTrack(req);return reply(200,{ok:true})}
  if(p==='/offers'&&m==='GET'){if(!authReady)return reply(503,{error:'Checkout configuration unavailable'});return reply(200,{offers:offerSettings()})}
  if(p==='/config'&&m==='GET')return reply(200,{mode:enabled?(useStripe?'stripe':'test'):authReady?'admin-only':'disabled',provider:useStripe?'stripe':'manual',price:2499,currency:'USD'})

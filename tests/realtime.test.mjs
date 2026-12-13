@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomBytes, randomUUID, scryptSync, createHash } from 'node:crypto'
@@ -10,7 +10,9 @@ import { DatabaseSync } from 'node:sqlite'
 test('live presence, consent event validation, offer settings, webhook and session protection',async()=>{
  const port=await new Promise((resolve,reject)=>{const s=createServer();s.on('error',reject);s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p))})})
  const origin='http://127.0.0.1:'+port,dir=mkdtempSync(join(tmpdir(),'tl-live-')),password=randomBytes(24).toString('hex'),salt=randomBytes(16),hottok=randomBytes(24).toString('hex')
- const env={...process.env,PORT:String(port),COMMERCE_ORIGIN:origin,COMMERCE_COOKIE_SECURE:'false',COMMERCE_ADMIN_EMAIL:'admin@example.com',COMMERCE_ADMIN_PASSWORD_HASH:'scrypt$'+salt.toString('hex')+'$'+scryptSync(password,salt,64).toString('hex'),COMMERCE_DATA_DIR:dir,COMMERCE_TEST_MODE:'false',HOTMART_HOTTOK:hottok,HOTMART_OFFER_CODES:'',STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:''}
+ const env={...process.env,PORT:String(port),COMMERCE_ORIGIN:origin,COMMERCE_COOKIE_SECURE:'false',COMMERCE_ADMIN_EMAIL:'admin@example.com',COMMERCE_ADMIN_PASSWORD_HASH:'scrypt$'+salt.toString('hex')+'$'+scryptSync(password,salt,64).toString('hex'),COMMERCE_DATA_DIR:dir,COMMERCE_TEST_MODE:'false',HOTMART_HOTTOK:hottok,HOTMART_DIRECT_DELIVERY:'true',HOTMART_OFFER_CODES:'',STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:''}
+ mkdirSync(join(dir,'delivery'));
+ for(const key of ['habit-goal-tracker','fitness-tracker','budget-planner','bundle'])writeFileSync(join(dir,'delivery',key+'.pdf'),'%PDF-1.4\n'+key);
  const child=spawn(process.execPath,['server.js'],{env,stdio:'ignore'})
  const call=(p,opts={})=>fetch(origin+'/api/commerce'+p,opts)
  const post=(p,value,headers={})=>call(p,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...headers},body:JSON.stringify(value)})
@@ -75,6 +77,44 @@ test('live presence, consent event validation, offer settings, webhook and sessi
   const refund={...evt,id:randomUUID(),creation_date:Date.now()+1,event:'PURCHASE_REFUNDED'}
   assert.equal((await post('/hotmart/webhook',refund,{'X-HOTMART-HOTTOK':hottok})).status,200)
   assert.equal((await report('/admin/live')).orders[0].status,'refunded')
+  // Two separate buyers, same timestamp, even for the same product.
+  const attempt=async(product,Cookie)=>{const r=await post('/hotmart/attempt',{product},Cookie?{Cookie}:{});assert.equal(r.status,201);const cookie=r.headers.get('set-cookie');assert.match(cookie,/HttpOnly; SameSite=Lax/);return {...await r.json(),cookie:cookie.split(';')[0]}};
+  const [a,b]=await Promise.all([attempt('budget-planner'),attempt('fitness-tracker')]);
+  assert.notEqual(a.ref,b.ref);assert.notEqual(a.cookie,b.cookie);
+  const status=async(buyer,ref=buyer.ref)=>(await call('/hotmart/status?ref='+ref,{headers:{Cookie:buyer.cookie}}).then(r=>r.json())).orders;
+  const dl=(buyer,ref=buyer.ref)=>call('/hotmart/download/'+ref,{headers:{Cookie:buyer.cookie}});
+  assert.equal((await status(a))[0].status,'awaiting');assert.equal((await dl(a)).status,403);
+  assert.deepEqual(await status(a,b.ref),[]);assert.equal((await dl(a,b.ref)).status,404);
+  assert.equal((await call('/hotmart/download/'+a.ref)).status,404);
+  assert.equal((await post('/hotmart/attempt',{product:'bundle'},{Origin:'https://evil.example'})).status,403);
+  const stamp=Date.now();
+  const make=(buyer,transaction,productId,event='PURCHASE_APPROVED',time=stamp)=>({version:'2.0.0',id:randomUUID(),creation_date:time,event,data:{product:{id:productId,name:'Test guide'},purchase:{transaction,offer:{code:buyer.offer},full_price:{value:9.99,currency_value:'USD'},origin:{sck:buyer.ref}}}});
+  const webhook=(v,key=hottok)=>post('/hotmart/webhook',v,{'X-HOTMART-HOTTOK':key});
+  const wa=make(a,'HPDELIVERYA',9236485),wb=make(b,'HPDELIVERYB',9236451);
+  assert.equal((await webhook(wa,'wrong')).status,401);
+  assert.equal((await status(a))[0].status,'awaiting');
+  assert.equal((await webhook(make(a,'HPWRONGPRODUCT',9236451))).status,200);
+  assert.equal((await status(a))[0].status,'awaiting');
+  const missing=make(a,'HPMISSINGREF',9236485);delete missing.data.purchase.origin.sck;
+  assert.equal((await webhook(missing)).status,200);assert.equal((await status(a))[0].status,'awaiting');
+  const pending=make(a,'HPDELIVERYA',9236485,'PURCHASE_BILLET_PRINTED',stamp-1);
+  assert.equal((await webhook(pending)).status,200);assert.equal((await status(a))[0].status,'pending');
+  assert.equal((await dl(a)).status,403);
+  const results=await Promise.all([webhook(wa),webhook(wb)]);assert.ok(results.every(r=>r.status===200));
+  assert.equal((await status(a))[0].status,'paid');assert.equal((await status(b))[0].status,'paid');
+  assert.match(await (await dl(a)).text(),/budget-planner/);assert.match(await (await dl(b)).text(),/fitness-tracker/);
+  assert.equal((await dl(b,a.ref)).status,404);
+  assert.equal((await webhook(wa).then(r=>r.json())).duplicate,true);
+  const second=await attempt('budget-planner',a.cookie);assert.equal(second.cookie,a.cookie);
+  assert.equal((await webhook(make(second,'HPDELIVERYA',9236485,'PURCHASE_APPROVED',stamp+2))).status,200);
+  assert.equal((await status(second))[0].status,'awaiting');
+  assert.equal((await webhook(make(a,'HPDELIVERYA',9236485,'PURCHASE_REFUNDED',stamp+3))).status,200);
+  assert.equal((await dl(a)).status,403);
+  assert.equal((await webhook(make(a,'HPDELIVERYA',9236485,'PURCHASE_APPROVED',stamp+4))).status,200);
+  assert.equal((await dl(a)).status,403);
+  assert.equal((await dl(b)).status,200);
+  const expireDb=new DatabaseSync(join(dir,'orders.sqlite'));expireDb.prepare('UPDATE tl_delivery_attempts SET expires_at=? WHERE ref=?').run(Date.now()-1,b.ref);expireDb.close();
+  assert.equal((await dl(b)).status,404);
   assert.equal((await post('/admin/logout',{},auth)).status,200)
   assert.equal((await call('/admin/realtime',{headers:auth})).status,401)
  }finally{child.kill();await new Promise(r=>child.once('exit',r));rmSync(dir,{recursive:true,force:true})}

@@ -24,6 +24,15 @@ function loadSdk(){
  }).catch(e=>{scriptPromise=null;throw e});
  return scriptPromise;
 }
+async function deliveryAttempt(product,offer){
+ try{
+  const r=await fetch("/api/commerce/hotmart/attempt",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({product}),signal:AbortSignal.timeout(5000)});
+  if(!r.ok)return null;
+  const a=await r.json();
+  if(a.offer!==offer||!/^tl_[a-f0-9]{40}$/.test(a.ref||""))return null;
+  return a.ref;
+ }catch{return null}
+}
 function clearMount(){
  generation++;if(observer){observer.disconnect();observer=null;}if(timer){clearTimeout(timer);timer=null;}
  if(instance&&typeof instance.unmount==="function"){try{instance.unmount()}catch{}}
@@ -49,12 +58,13 @@ async function mountPayment(){
  if(typeof offer!=="string"||!/^[A-Za-z0-9_-]{1,80}$/.test(offer)){show("This checkout is not available yet.","unavailable",true);return;}
  const fail=()=>{if(current!==generation)return;clearMount();show("The payment form could not load. Please try again.","error",true);};
  try{
-  const lib=await sdk;if(current!==generation)return;
+  const [lib,ref]=await Promise.all([sdk,deliveryAttempt(product,offer)]);if(current!==generation)return;
+  try{if(ref)sessionStorage.setItem('tl-delivery-ref',ref);else sessionStorage.removeItem('tl-delivery-ref')}catch{}
   const target=document.createElement("div");target.id="tl-hotmart-inline-"+current;host.append(target);
   const ready=()=>{if(current!==generation)return;if(target.querySelector("iframe")){observer?.disconnect();observer=null;clearTimeout(timer);timer=null;show("");try{window.tlMetaCheckoutReady?.(product)}catch{}}};
   observer=new MutationObserver(ready);observer.observe(target,{childList:true,subtree:true});
   timer=setTimeout(fail,25000);
-  instance=lib.init("inlineCheckout",{offer,...(window.tlCheckoutAttribution?.()||{})});
+  instance=lib.init("inlineCheckout",{offer,...(window.tlCheckoutAttribution?.()||{}),...(ref?{prefilledInfo:{sck:ref}}:{})});
   await Promise.resolve(instance.mount("#"+target.id));ready();
  }catch{fail()}
 }
