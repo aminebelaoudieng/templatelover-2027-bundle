@@ -40,7 +40,7 @@ function renderSummary(){
  ["product-price","subtotal","total"].forEach(id=>document.getElementById(id).textContent=price);
 }
 async function mountPayment(){
- clearMount();const current=generation,product=selected();
+ clearMount();try{window.tlMetaCheckoutReady?.("")}catch{}const current=generation,product=selected();
  show("Loading secure payment form…");
  // Start both requests at once. Never mount until the current offer is confirmed.
  const config=loadOffers(),sdk=loadSdk();sdk.catch(()=>{});
@@ -51,7 +51,7 @@ async function mountPayment(){
  try{
   const lib=await sdk;if(current!==generation)return;
   const target=document.createElement("div");target.id="tl-hotmart-inline-"+current;host.append(target);
-  const ready=()=>{if(current!==generation)return;if(target.querySelector("iframe")){observer?.disconnect();observer=null;clearTimeout(timer);timer=null;show("");}};
+  const ready=()=>{if(current!==generation)return;if(target.querySelector("iframe")){observer?.disconnect();observer=null;clearTimeout(timer);timer=null;show("");try{window.tlMetaCheckoutReady?.(product)}catch{}}};
   observer=new MutationObserver(ready);observer.observe(target,{childList:true,subtree:true});
   timer=setTimeout(fail,25000);
   instance=lib.init("inlineCheckout",{offer,...(window.tlCheckoutAttribution?.()||{})});

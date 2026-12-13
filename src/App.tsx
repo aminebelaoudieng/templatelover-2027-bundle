@@ -4,7 +4,6 @@ import './App.css'
 
 const checkout = '/checkout'
 const ga = import.meta.env.VITE_GA4_ID?.trim() || ''
-const pixel = import.meta.env.VITE_META_PIXEL_ID?.trim() || ''
 type Planner = 'budget' | 'habits' | 'fitness'
 const shots: Record<Planner, { src: string; title: string; alt: string }> = {
   budget: { src: '/images/budget/01.png', title: 'Budget dashboard', alt: 'Actual 2027 budget spreadsheet showing income, spending, bills and savings' },
@@ -131,14 +130,13 @@ function App() {
   const [preview,setPreview]=useState<(typeof gallery)[number] | null>(null)
   const [zoomed,setZoomed]=useState(false)
   const [videoOpen,setVideoOpen]=useState(false)
-  const [consent,setConsent]=useState(localStorage.getItem('tl-consent'))
+  const [consent,setConsent]=useState(localStorage.getItem('tl-consent-v2'))
   useEffect(()=>{if(!preview)return;const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setPreview(null)};document.addEventListener('keydown',close);return()=>document.removeEventListener('keydown',close)},[preview])
   const showPreview=(shot:(typeof gallery)[number])=>{setZoomed(false);setPreview(shot)}
   useEffect(()=>{if(consent!=='yes')return
     if(ga){const s=document.createElement('script');s.async=true;s.src=`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ga)}`;document.head.append(s);const w=window as Window & {dataLayer?:unknown[][];gtag?:(...args:unknown[])=>void};w.dataLayer=[];w.gtag=(...args)=>w.dataLayer?.push(args);w.gtag('js',new Date());w.gtag('config',ga);w.gtag('event','view_item',{currency:'USD',value:24.99})}
-    if(pixel){const w=window as Window & {fbq?:((...args:unknown[])=>void)&{queue?:unknown[][];loaded?:boolean;version?:string}};const f=((...args:unknown[])=>{if(f.callMethod)f.callMethod(...args);else f.queue.push(args)}) as ((...args:unknown[])=>void)&{callMethod?:(...args:unknown[])=>void;queue:unknown[][];loaded:boolean;version:string};f.queue=[];f.loaded=true;f.version='2.0';w.fbq=f;f('init',pixel);f('track','PageView');f('track','ViewContent');const s=document.createElement('script');s.async=true;s.src='https://connect.facebook.net/en_US/fbevents.js';document.head.append(s)}
   },[consent])
-  const beginCheckout=()=>{if(consent==='yes'){const w=window as Window & {gtag?:(...args:unknown[])=>void;fbq?:(...args:unknown[])=>void};if(ga)w.gtag?.('event','begin_checkout',{currency:'USD',value:24.99});if(pixel)w.fbq?.('track','InitiateCheckout')}}
+  const beginCheckout=()=>{if(consent==='yes'&&ga){const w=window as Window & {gtag?:(...args:unknown[])=>void};w.gtag?.('event','begin_checkout',{currency:'USD',value:24.99})}}
   const cta=(label:string)=><a className="button button-dark" href={checkout} onClick={beginCheckout}>{label}<ArrowUpRight size={18}/></a>
   return <>
     <div className="announcement">2027 Life Reset Bundle <span>✦</span> 3 Google Sheets planners · One payment</div>
@@ -160,7 +158,7 @@ function App() {
     <footer><div className="container footer-main"><div><Brand/><p>Three editable digital planners for Google Sheets.</p></div><div><strong>Explore</strong><a href="/products">All Products</a><a href="#inside">What’s included</a><a href="#how">How it works</a><a href="#faq">FAQ</a></div><div><strong>Information</strong><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/refunds.html">Refunds</a></div></div><div className="container footer-bottom"><span>© 2026 TemplateLover. All rights reserved.</span><span>Digital planners for personal use.</span></div></footer>
     <div className={"store-sticky"}><div><strong>{"$24.99"}</strong><span>{"3 planners · Pay once"}</span></div>{cta('Get the bundle')}</div>
     {preview&&<div className="image-modal" role="dialog" aria-modal="true" aria-label={`${preview.title} screenshot`} onClick={()=>setPreview(null)}><div className="image-modal-content" onClick={event=>event.stopPropagation()}><div className="image-modal-head"><div><strong>{preview.title}</strong><span>Actual planner screenshot · Sample entries shown</span></div><div><button onClick={()=>setZoomed(!zoomed)}>{zoomed?'Fit to screen':'Zoom to 100%'}</button><button className="image-modal-close" onClick={()=>setPreview(null)} aria-label="Close screenshot"><X size={20}/></button></div></div><div className={`image-modal-scroll ${zoomed?'zoomed':''}`}><img src={preview.src} alt={preview.alt}/></div></div></div>}
-    {!consent&&<div className="consent-banner" role="dialog" aria-label="Analytics preferences"><p>We use optional analytics to understand visits. The site works either way.</p><div><button onClick={()=>{localStorage.setItem('tl-consent','no');setConsent('no')}}>Decline</button><button onClick={()=>{localStorage.setItem('tl-consent','yes');setConsent('yes')}}>Accept analytics</button></div></div>}
+    {!consent&&<div className="consent-banner" role="dialog" aria-label="Analytics preferences"><p>With your consent, Meta Pixel measures ad visits, product views and checkout starts. We also use optional site analytics. Shopping works either way.</p><div><button onClick={()=>{localStorage.setItem('tl-consent-v2','no');setConsent('no');window.dispatchEvent(new Event('tl-consent-changed'))}}>Decline</button><button onClick={()=>{localStorage.setItem('tl-consent-v2','yes');setConsent('yes');window.dispatchEvent(new Event('tl-consent-changed'))}}>Accept tracking</button></div></div>}
   </>
 }
 export default App

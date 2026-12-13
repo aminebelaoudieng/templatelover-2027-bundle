@@ -7,6 +7,10 @@ on:
       - 'server.js'
       - 'tests/**'
       - '.github/workflows/store-backend-tests.yml'
+      - 'public/assets/tl-*.js'
+      - 'dist/assets/tl-*.js'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,4 +23,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test tests/admin.test.mjs tests/realtime.test.mjs
+      - run: node --test tests/meta-tracking.test.mjs tests/admin.test.mjs tests/realtime.test.mjs

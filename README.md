@@ -8,7 +8,7 @@ Requires Node.js 24. Run `npm ci`, then `npm run dev`. Validate with `npm run bu
 
 ## Configuration
 
-Copy `.env.example` to `.env.local`. The sales switch defaults to off. The purchase button stays disabled until `VITE_SALES_ENABLED=true` and `VITE_CHECKOUT_URL` are both configured. The checkout must be a hosted product checkout with confirmed digital delivery. Never put template `/copy` URLs, payment secrets, or private contact data in `VITE_` variables or frontend source. Optional `VITE_GA4_ID` and `VITE_META_PIXEL_ID` scripts load only after the visitor accepts analytics.
+Copy `.env.example` to `.env.local`. The sales switch defaults to off. The purchase button stays disabled until `VITE_SALES_ENABLED=true` and `VITE_CHECKOUT_URL` are both configured. The checkout must be a hosted product checkout with confirmed digital delivery. Never put template `/copy` URLs, payment secrets, or private contact data in `VITE_` variables or frontend source. Optional GA4 and Meta Pixel scripts load only after the visitor accepts analytics. The TemplateLover dataset ID is configured in `public/assets/tl-tracking-v1.js`; its purchase event must be configured with verified Hotmart payment data, not with a checkout click.
 
 ## Staging deploy on Namecheap
 
