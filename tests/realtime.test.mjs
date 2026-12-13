@@ -49,6 +49,14 @@ test('live presence, consent event validation, offer settings, webhook and sessi
       }
     }
   }
+  assert.equal((await call('/admin/audience')).status,401)
+  assert.equal((await fetch(origin+'/admin/audience')).status,200)
+  const pageHeaders={'User-Agent':'Mozilla/5.0','Sec-Fetch-Dest':'document'};
+  for(const path of ['/','/products','/budget-planner','/budget-planner/checkout','/budget-planner/checkout']){
+   const r=await fetch(origin+path+'?email=private@example.com',{headers:pageHeaders});assert.equal(r.status,200);await r.text();
+  }
+  for(const headers of [{...pageHeaders,'Sec-GPC':'1'},{...pageHeaders,DNT:'1'},{...pageHeaders,'Sec-Purpose':'prefetch'},{...pageHeaders,'User-Agent':'Googlebot'},{...pageHeaders,'Sec-Fetch-Dest':'empty'}]){const r=await fetch(origin+'/budget-planner',{headers});await r.text()}
+  await fetch(origin+'/budget-planner',{method:'HEAD',headers:pageHeaders});
   assert.equal((await call('/admin/realtime')).status,401)
   assert.equal((await call('/admin/offers')).status,401)
   const defaults=(await call('/offers').then(r=>r.json())).offers
@@ -58,6 +66,14 @@ test('live presence, consent event validation, offer settings, webhook and sessi
   const login=await post('/admin/login',{email:'admin@example.com',password});assert.equal(login.status,200)
   const Cookie=login.headers.get('set-cookie').split(';')[0],auth={Cookie}
   const report=async(path)=>{const r=await call(path,{headers:auth});assert.equal(r.status,200);return r.json()}
+  const audience=await report('/admin/audience?range=1h');
+  assert.equal(audience.requests,5);assert.equal(audience.checkoutRequests,2);
+  assert.equal(audience.pages.find(x=>x.page==='/budget-planner').requests,1);
+  assert.ok(!JSON.stringify(audience).includes('private@example.com'));
+  const auditDb=new DatabaseSync(join(dir,'orders.sqlite'));
+  assert.deepEqual(auditDb.prepare('PRAGMA table_info(tl_audience_counts)').all().map(x=>x.name),['bucket','page','requests']);
+  auditDb.close();
+
   assert.equal((await post('/admin/offers',{offers:{...offers,bundle:offers['habit-goal-tracker']}},auth)).status,400)
   assert.equal((await post('/admin/offers',{offers:{...offers,'habit-goal-tracker':'ixyvdrvx'}},auth)).status,409)
   assert.equal((await post('/admin/offers',{offers},{...auth,Origin:'https://evil.example'})).status,403)

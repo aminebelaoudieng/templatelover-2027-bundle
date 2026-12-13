@@ -1,7 +1,7 @@
 import http from 'node:http'
 import { createGzip } from 'node:zlib'
 import { pipeline } from 'node:stream'
-import { handleCommerce, commerceHealth } from './commerce-server.js'
+import { handleCommerce, commerceHealth, countAudienceRequest } from './commerce-server.js'
 import { createReadStream, statSync } from 'node:fs'
 import { dirname, extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,6 +24,7 @@ export const server = http.createServer(async (req, res) => {
   const legacy = {'/admin.html':'/admin','/checkout.html':'/checkout','/order.html':'/order','/products.html':'/products','/products/index.html':'/products','/products/':'/products'}[pathname]
   if (legacy) { res.writeHead(308, { Location: legacy + new URL(req.url,'http://localhost').search, 'Cache-Control': 'no-store' }).end(); return }
   if (/^\/checkout(?:\/|\/index\.html)?$/.test(pathname)) pathname = '/checkout/index.html'
+  else if (pathname === '/admin/audience' || pathname === '/admin/audience/') pathname = '/admin-audience/index.html'
   else if (/^\/(admin|order)(\/|$)/.test(pathname)) pathname = '/index.html'
   if (pathname === '/products') pathname = '/products/index.html'
   const postPurchasePage = /^\/(thank-you|payment-pending|payment-review|access)(?:\/|\/index\.html)?$/.exec(pathname)
@@ -74,6 +75,7 @@ export const server = http.createServer(async (req, res) => {
   if (gzip) {headers['Content-Encoding']='gzip';delete headers['Content-Length']}
   if (pathname.startsWith('/images/')) headers['Cache-Control']='public, max-age=3600'
   if (/^\/assets\/tl-(?:checkout-v2|navigation-v1)\.js$/.test(pathname)) headers['Cache-Control']='public, max-age=3600'
+  if (req.method === 'GET' && extname(target) === '.html') res.once('finish', () => countAudienceRequest(req, pathname))
   res.writeHead(200, headers)
   if (req.method === 'HEAD') res.end()
   else if (gzip) pipeline(createReadStream(target),createGzip({level:4}),res,()=>{})

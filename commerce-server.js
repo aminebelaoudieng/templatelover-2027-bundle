@@ -179,6 +179,42 @@ async function readWebhook(req){
   d.exec('COMMIT');return {received:true};
  }catch(e){d.exec('ROLLBACK');throw e}
 }
+// Aggregate server-side page requests. No visitor identifier or request metadata is persisted.
+const audienceInterval=300000, audienceRetention=90*86400000;
+let audiencePrunedDay=-1;
+function audienceDatabase(){
+ const d=database();
+ d.exec("CREATE TABLE IF NOT EXISTS tl_audience_counts(bucket INTEGER NOT NULL,page TEXT NOT NULL,requests INTEGER NOT NULL,PRIMARY KEY(bucket,page))");
+ return d;
+}
+function pruneAudience(d,now){
+ const day=Math.floor(now/86400000);
+ if(day!==audiencePrunedDay){d.prepare('DELETE FROM tl_audience_counts WHERE bucket<?').run(now-audienceRetention);audiencePrunedDay=day}
+}
+export function countAudienceRequest(req,pathname){
+ if(!authReady||req.method!=='GET')return;
+ const page=pathname.replace(/\/index\.html$/,'').replace(/\/$/,'')||'/';
+ if(!pathAllowed(page))return;
+ // Exclude known prefetch, non-document fetches, opted-out requests and obvious crawlers.
+ if(req.headers['sec-gpc']==='1'||req.headers.dnt==='1'||/prefetch|prerender/i.test(String(req.headers['sec-purpose']||'')+' '+String(req.headers.purpose||'')))return;
+ if(req.headers['sec-fetch-dest']&&req.headers['sec-fetch-dest']!=='document')return;
+ if(/bot|crawler|spider|slurp|headless|facebookexternalhit/i.test(String(req.headers['user-agent']||'')))return;
+ try{
+  const now=Date.now(),d=audienceDatabase();pruneAudience(d,now);
+  d.prepare('INSERT INTO tl_audience_counts(bucket,page,requests) VALUES(?,?,1) ON CONFLICT(bucket,page) DO UPDATE SET requests=requests+1').run(Math.floor(now/audienceInterval)*audienceInterval,page);
+ }catch{} // Analytics must never interrupt a customer request.
+}
+function audienceReport(req){
+ const q=new URL(req.url,'http://localhost').searchParams,range=['1h','24h','7d','30d','90d'].includes(q.get('range'))?q.get('range'):'24h';
+ const duration={'1h':3600000,'24h':86400000,'7d':604800000,'30d':2592000000,'90d':7776000000}[range];
+ const now=Date.now(),d=audienceDatabase();pruneAudience(d,now);
+ const since=Math.floor((now-duration)/audienceInterval)*audienceInterval;
+ const pages=d.prepare('SELECT page,SUM(requests) AS requests FROM tl_audience_counts WHERE bucket>=? GROUP BY page ORDER BY requests DESC,page').all(since);
+ const step=range==='1h'?audienceInterval:range==='24h'?3600000:86400000;
+ const series=d.prepare('SELECT CAST(bucket/? AS INTEGER)*? AS bucket,SUM(requests) AS requests FROM tl_audience_counts WHERE bucket>=? GROUP BY 1 ORDER BY 1').all(step,step,since);
+ const checkoutRequests=pages.filter(x=>x.page.endsWith('/checkout')||x.page==='/checkout').reduce((n,x)=>n+x.requests,0);
+ return {range,now,requests:pages.reduce((n,x)=>n+x.requests,0),checkoutRequests,pages,series,metric:'page_requests'};
+}
 function liveReport(req){
  const params=new URL(req.url,'http://localhost').searchParams,days=[7,30,90].includes(Number(params.get('days')))?Number(params.get('days')):30,d=liveDatabase(),since=Date.now()-days*86400000;
  d.prepare('DELETE FROM tl_traffic WHERE created_at<?').run(Date.now()-90*86400000)
@@ -341,6 +377,7 @@ export async function handleCommerce(req,res,pathname){
  if(p.startsWith('/admin/')){
   if(!authorized(req))return reply(401,{error:'Sign in required'})
   if(p==='/admin/session'&&m==='GET')return reply(200,{ok:true})
+  if(p==='/admin/audience'&&m==='GET')return reply(200,audienceReport(req))
   if(p==='/admin/live'&&m==='GET')return reply(200,liveReport(req))
   if(p==='/admin/realtime'&&m==='GET')return reply(200,realtimeReport(req))
   if(p==='/admin/offers'&&m==='GET')return reply(200,{offers:offerSettings()})
