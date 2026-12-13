@@ -29,11 +29,13 @@ test('live presence, consent event validation, offer settings, webhook and sessi
       if (route === 'thank-you' || route === 'payment-pending') {
         assert.ok(!html.includes('https://consumer.hotmart.com/'));
         assert.ok(html.includes('id="delivery-check"'));
-        assert.ok(html.includes('v=confirmation-2'));
+        assert.ok(html.includes('v=confirmation-3'));
       } else assert.ok(html.includes('https://consumer.hotmart.com/'));
       if (route === 'thank-you') {
         assert.ok(html.includes('your planner download link will appear here'));
         assert.ok(html.includes('Spam or Junk'));
+        assert.ok(html.includes('<a href="/access">View access instructions</a>'));
+        assert.ok(html.includes('.delivery-row .download-button{background:#287548'));
         assert.ok(html.includes('id="payment-confirmed-icon" aria-hidden="true" hidden'));
       }
       assert.ok(html.includes('noindex,nofollow'));

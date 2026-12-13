@@ -35,6 +35,8 @@ test('confirmation polls the matching checkout and reveals the download only aft
  assert.equal(p.nodes.get('payment-confirmed-icon').hidden,false);
  assert.equal(p.nodes.get('spinner').hidden,true);
  assert.equal(p.nodes.get('delivery-results').children[0].children[1].href,download);
+ assert.equal(p.nodes.get('delivery-results').children[0].children[1].className,'button download-button');
+ assert.match(p.nodes.get('delivery-intro').textContent,/using the access instructions sent to your email/);
  assert.equal(p.urls[0],'/api/commerce/hotmart/status?ref='+ref);
  await p.change([order('refunded')]);assert.equal(p.nodes.get('payment-confirmed-icon').hidden,true);
  assert.equal(p.nodes.get('delivery-results').children[0].children.length,1);

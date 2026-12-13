@@ -21,7 +21,7 @@ function draw(rows){
   const item=document.createElement("div");item.className="delivery-row";
   const title=document.createElement("strong");title.textContent=names[row.product];item.append(title);
   if(validDownload(row)){
-   const a=document.createElement("a");a.className="button";a.href=row.download;a.textContent="Download my planner";item.append(a);
+   const a=document.createElement("a");a.className="button download-button";a.href=row.download;a.textContent="Download my planner";item.append(a);
   }else if(!confirmation){
    const p=document.createElement("p");p.textContent=row.status==="paid"?"Payment confirmed. Use your Hotmart email to access your planner.":failedStatuses.includes(row.status)?"This purchase is not available for download.":"Awaiting payment confirmation.";item.append(p);
   }
@@ -53,7 +53,7 @@ async function refresh(){
    else if(!rows.length){message.textContent="We couldn't link this purchase in this tab. Check your Hotmart email or account."}
    else if(paid&&!awaiting){
     message.textContent=ready?"Payment confirmed. Your planner is ready!":"Payment confirmed. We're checking your download link. You can also use your Hotmart email.";
-    if(intro)intro.textContent="Download your planner below when available, or access your purchase through your Hotmart account.";
+    if(intro)intro.textContent="Download your planner below when available, or access your purchase through your Hotmart account using the access instructions sent to your email.";
    }else if(awaiting){
     message.textContent=thanks?"Your payment is being processed. We're preparing your download link.":"Waiting for payment confirmation. You can leave this page and check your email later.";
    }else{message.textContent=terminal?"This purchase is not available for download. Check your email for the payment status.":"Your purchase status is shown below."}
