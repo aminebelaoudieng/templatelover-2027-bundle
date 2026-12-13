@@ -104,7 +104,7 @@ function realtimeReport(req){
  return {now,windowSeconds:presenceWindow/1000,activityWindowMinutes:60,active,checkout:pages.filter(r=>r.page.endsWith('/checkout')).reduce((a,r)=>a+r.count,0),pages,sources,sessions,recent,purchases,journey,visitor:p,webhookConfigured:!!hotmartToken};
 }
 
-const deliveryFiles={'habit-goal-tracker':'habit-goal-tracker.pdf','fitness-tracker':'fitness-tracker.pdf','budget-planner':'budget-planner.pdf',bundle:'bundle.pdf'};
+const deliveryFiles={"habit-goal-tracker":"TemplateLover-Habit-Goal-Tracker-Access-Guide.pdf","fitness-tracker":"TemplateLover-Weight-Loss-Fitness-Tracker-Access-Guide.pdf","budget-planner":"TemplateLover-Monthly-Budget-Planner-Access-Guide.pdf","bundle":"TemplateLover-2027-Life-Reset-Bundle-Access-Guide.pdf"};
 const deliveryProductIds={'habit-goal-tracker':'7887848','fitness-tracker':'9236451','budget-planner':'9236485',bundle:'9228132'};
 const deliveryLifetime=7*86400000;
 const deliveryEnabled=()=>authReady&&!!hotmartToken&&process.env.HOTMART_DIRECT_DELIVERY==='true';
@@ -302,7 +302,7 @@ export async function handleCommerce(req,res,pathname){
   if(!path)return reply(503,{error:'Download unavailable; use your Hotmart purchase email'});
   const pdf=readFileSync(path);
   if(pdf.subarray(0,5).toString()!=='%PDF-')return reply(503,{error:'Download unavailable; use your Hotmart purchase email'});
-  res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':pdf.length,'Content-Disposition':'attachment; filename="TemplateLover-'+deliveryFiles[row.product_key]+'"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});res.end(pdf);return true;
+  res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':pdf.length,'Content-Disposition':'attachment; filename="'+deliveryFiles[row.product_key]+'"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});res.end(pdf);return true;
  }
  if(p==='/track'&&m==='POST'){if(!authReady)return reply(503,{error:'Analytics storage not configured'});if(req.headers.origin!==origin)return reply(403,{error:'Origin not allowed'});if(!allow('track:'+req.socket.remoteAddress,1200,60000))return reply(429,{error:'Try again later'});await liveTrack(req);return reply(200,{ok:true})}
  if(p==='/offers'&&m==='GET'){if(!authReady)return reply(503,{error:'Checkout configuration unavailable'});return reply(200,{offers:offerSettings()})}

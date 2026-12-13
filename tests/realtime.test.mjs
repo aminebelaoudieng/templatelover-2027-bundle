@@ -12,7 +12,7 @@ test('live presence, consent event validation, offer settings, webhook and sessi
  const origin='http://127.0.0.1:'+port,dir=mkdtempSync(join(tmpdir(),'tl-live-')),password=randomBytes(24).toString('hex'),salt=randomBytes(16),hottok=randomBytes(24).toString('hex')
  const env={...process.env,PORT:String(port),COMMERCE_ORIGIN:origin,COMMERCE_COOKIE_SECURE:'false',COMMERCE_ADMIN_EMAIL:'admin@example.com',COMMERCE_ADMIN_PASSWORD_HASH:'scrypt$'+salt.toString('hex')+'$'+scryptSync(password,salt,64).toString('hex'),COMMERCE_DATA_DIR:dir,COMMERCE_TEST_MODE:'false',HOTMART_HOTTOK:hottok,HOTMART_DIRECT_DELIVERY:'true',HOTMART_OFFER_CODES:'',STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:''}
  mkdirSync(join(dir,'delivery'));
- for(const key of ['habit-goal-tracker','fitness-tracker','budget-planner','bundle'])writeFileSync(join(dir,'delivery',key+'.pdf'),'%PDF-1.4\n'+key);
+ for(const [key,filename] of Object.entries({"habit-goal-tracker":"TemplateLover-Habit-Goal-Tracker-Access-Guide.pdf","fitness-tracker":"TemplateLover-Weight-Loss-Fitness-Tracker-Access-Guide.pdf","budget-planner":"TemplateLover-Monthly-Budget-Planner-Access-Guide.pdf","bundle":"TemplateLover-2027-Life-Reset-Bundle-Access-Guide.pdf"}))writeFileSync(join(dir,'delivery',filename),'%PDF-1.4\n'+key);
  const child=spawn(process.execPath,['server.js'],{env,stdio:'ignore'})
  const call=(p,opts={})=>fetch(origin+'/api/commerce'+p,opts)
  const post=(p,value,headers={})=>call(p,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...headers},body:JSON.stringify(value)})
@@ -102,7 +102,7 @@ test('live presence, consent event validation, offer settings, webhook and sessi
   assert.equal((await dl(a)).status,403);
   const results=await Promise.all([webhook(wa),webhook(wb)]);assert.ok(results.every(r=>r.status===200));
   assert.equal((await status(a))[0].status,'paid');assert.equal((await status(b))[0].status,'paid');
-  assert.match(await (await dl(a)).text(),/budget-planner/);assert.match(await (await dl(b)).text(),/fitness-tracker/);
+  const budgetResponse=await dl(a);assert.equal(budgetResponse.headers.get('content-disposition'),'attachment; filename="TemplateLover-Monthly-Budget-Planner-Access-Guide.pdf"');assert.match(await budgetResponse.text(),/budget-planner/);assert.match(await (await dl(b)).text(),/fitness-tracker/);
   assert.equal((await dl(b,a.ref)).status,404);
   assert.equal((await webhook(wa).then(r=>r.json())).duplicate,true);
   const second=await attempt('budget-planner',a.cookie);assert.equal(second.cookie,a.cookie);
