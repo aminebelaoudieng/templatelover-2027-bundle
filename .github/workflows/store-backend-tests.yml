@@ -23,4 +23,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test tests/meta-tracking.test.mjs tests/admin.test.mjs tests/realtime.test.mjs
+      - run: node --test tests/meta-tracking.test.mjs tests/admin.test.mjs tests/realtime.test.mjs tests/payment-jump.test.mjs
