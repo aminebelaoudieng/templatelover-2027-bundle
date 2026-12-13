@@ -27,6 +27,13 @@ test('live presence, consent event validation, offer settings, webhook and sessi
       assert.ok(html.includes('https://consumer.hotmart.com/'));
       assert.ok(html.includes('noindex,nofollow'));
       assert.ok(!html.includes('UNVERIFIED'));
+      if (route === 'payment-pending') {
+        assert.ok(html.includes('class="payment-spinner"'));
+        assert.ok(html.includes('@keyframes payment-spin'));
+        assert.ok(html.includes('prefers-reduced-motion:reduce'));
+        assert.ok(!html.includes('What happens next?'));
+        assert.ok(html.includes('No need to pay again'));
+      }
     }
   }
   assert.equal((await call('/admin/realtime')).status,401)
