@@ -226,8 +226,17 @@ function audienceReport(req){
  const checkoutRequests=pages.filter(x=>x.page.endsWith('/checkout')||x.page==='/checkout').reduce((n,x)=>n+x.requests,0);
  return {range,now,requests:pages.reduce((n,x)=>n+x.requests,0),checkoutRequests,pages,series,metric:'page_requests'};
 }
+const analyticsTimeZone='Africa/Casablanca';
+const analyticsDate=new Intl.DateTimeFormat('en-CA',{timeZone:analyticsTimeZone,year:'numeric',month:'2-digit',day:'2-digit'});
+function analyticsMidnight(now){
+ const today=analyticsDate.format(now);
+ // Find the first millisecond of the current local date, including DST changes.
+ let lo=now-36*3600000,hi=now;
+ while(lo<hi){const mid=Math.floor((lo+hi)/2);if(analyticsDate.format(mid)===today)hi=mid;else lo=mid+1}
+ return lo;
+}
 function liveReport(req){
- const params=new URL(req.url,'http://localhost').searchParams,days=[7,30,90].includes(Number(params.get('days')))?Number(params.get('days')):30,d=liveDatabase(),since=Date.now()-days*86400000;
+ const params=new URL(req.url,'http://localhost').searchParams,requested=params.get('days'),days=requested==='today'?'today':[7,30,90].includes(Number(requested))?Number(requested):30,d=liveDatabase(),now=Date.now(),since=days==='today'?analyticsMidnight(now):now-days*86400000;
  d.prepare('DELETE FROM tl_traffic WHERE created_at<?').run(Date.now()-90*86400000)
  const sums="COUNT(DISTINCT CASE WHEN event='page_view' THEN session_hash END) AS visitors, SUM(CASE WHEN event='page_view' THEN 1 ELSE 0 END) AS pageviews, COUNT(DISTINCT CASE WHEN event='cta_click' THEN session_hash END) AS clickers, SUM(CASE WHEN event='cta_click' THEN 1 ELSE 0 END) AS clicks, COUNT(DISTINCT CASE WHEN event='checkout_view' THEN session_hash END) AS checkout_visitors, SUM(CASE WHEN event='bundle_select' THEN 1 ELSE 0 END) AS upgrades";
  const totals=d.prepare('SELECT '+sums+' FROM tl_traffic WHERE created_at>=?').get(since);
@@ -236,7 +245,7 @@ function liveReport(req){
  const orders=d.prepare('SELECT transaction_id,product,offer_code,status,amount,currency,source,created_at,updated_at FROM tl_hotmart_orders WHERE created_at>=? ORDER BY created_at DESC LIMIT 250').all(since);
  const orderCounts=d.prepare('SELECT status,COUNT(*) AS count FROM tl_hotmart_orders WHERE created_at>=? GROUP BY status').all(since);
  const revenue=d.prepare("SELECT currency,COUNT(*) AS count,SUM(amount) AS gross FROM tl_hotmart_orders WHERE created_at>=? AND status='paid' GROUP BY currency").all(since);
- return {days,totals,sources,pages,orders,orderCounts,revenue,webhookConfigured:!!hotmartToken,offerCodes:[...new Set([...hotmartOffers,...Object.values(offerSettings()).filter(Boolean)])],limit:250};
+ return {days,since,timeZone:analyticsTimeZone,totals,sources,pages,orders,orderCounts,revenue,webhookConfigured:!!hotmartToken,offerCodes:[...new Set([...hotmartOffers,...Object.values(offerSettings()).filter(Boolean)])],limit:250};
 }
 
 const limits=new Map()

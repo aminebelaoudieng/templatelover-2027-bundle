@@ -101,6 +101,20 @@ test('live presence, consent event validation, offer settings, webhook and sessi
   const live=await report('/admin/realtime');assert.equal(live.active,1);assert.equal(live.checkout,1);assert.equal(live.sessions[0].source,'facebook');assert.equal(live.sessions[0].device,'mobile');assert.equal(live.recent.length,5)
   const journey=await report('/admin/realtime?visitor='+live.sessions[0].visitor);assert.equal(journey.journey.length,5);assert.equal(journey.journey.filter(e=>e.event==='cta_click').length,1)
   const stats=await report('/admin/live?days=7');assert.equal(stats.totals.visitors,1);assert.equal(stats.totals.clicks,1);assert.equal(stats.totals.upgrades,1)
+  const today=await report('/admin/live?days=today');
+  assert.equal(today.days,'today');assert.equal(today.timeZone,'Africa/Casablanca');
+  const localDay=new Intl.DateTimeFormat('en-CA',{timeZone:today.timeZone,year:'numeric',month:'2-digit',day:'2-digit'});
+  assert.equal(localDay.format(today.since),localDay.format(Date.now()));
+  assert.notEqual(localDay.format(today.since-1),localDay.format(today.since));
+  const boundaryDb=new DatabaseSync(join(dir,'orders.sqlite'));
+  const insert=boundaryDb.prepare('INSERT INTO tl_traffic(id,session_hash,event,page,target,source,medium,campaign,created_at) VALUES(?,?,?,?,?,?,?,?,?)');
+  insert.run('today-boundary-before','old-session','page_view','/products','','direct','','',today.since-1);
+  insert.run('today-boundary-at','new-session','page_view','/products','','direct','','',today.since);
+  const filtered=await report('/admin/live?days=today');
+  assert.equal(filtered.pages.find(r=>r.page==='/products').pageviews,1);
+  assert.equal((await report('/admin/live?days=7')).pages.find(r=>r.page==='/products').pageviews,2);
+  boundaryDb.prepare("DELETE FROM tl_traffic WHERE id IN ('today-boundary-before','today-boundary-at')").run();
+  boundaryDb.close();
   const db=new DatabaseSync(join(dir,'orders.sqlite'));db.prepare('UPDATE tl_presence SET last_seen=? WHERE session_hash=?').run(Date.now()-46000,createHash('sha256').update(session).digest('hex'));db.close()
   assert.equal((await report('/admin/realtime')).active,0)
   const evt={version:'2.0.0',id:randomUUID(),creation_date:Date.now(),event:'PURCHASE_APPROVED',data:{product:{name:'Bundle'},purchase:{transaction:'HPTEST1',offer:{code:'bundle-test-1'},full_price:{value:24.99,currency_value:'USD'},origin:{src:'facebook'}}}}
