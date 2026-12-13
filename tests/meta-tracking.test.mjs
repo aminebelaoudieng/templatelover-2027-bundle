@@ -8,6 +8,8 @@ const script = readFileSync(new URL('../public/assets/tl-tracking-v1.js', import
 function visit(path, initialConsent) {
   const storage = new Map(initialConsent ? [['tl-consent-v2', initialConsent]] : [])
   const events = []
+  const placement = []
+  const elements = []
   const listeners = new Map()
   const window = {
     addEventListener: (name, handler) => listeners.set(name, handler),
@@ -16,9 +18,9 @@ function visit(path, initialConsent) {
   const document = {
     referrer: '', visibilityState: 'visible',
     head: { append: element => { if (element.src) events.push(['script', element.src]) } },
-    createElement: () => ({ async: false, src: '', style: {}, setAttribute: () => {}, addEventListener: () => {} }),
-    querySelector: () => null,
-    body: { append: () => {} },
+    createElement: tag => { const element = { tag, async: false, src: '', style: {}, setAttribute: () => {}, addEventListener: (name, handler) => { element[name] = handler }, remove: () => { element.removed = true } }; elements.push(element); return element },
+    querySelector: selector => ({ before: element => placement.push({ selector, element }) }),
+    body: { append: element => placement.push({ selector: 'body', element }) },
     addEventListener: () => {},
   }
   const localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) }
@@ -31,7 +33,7 @@ function visit(path, initialConsent) {
   }
   vm.runInNewContext(script, context)
   const calls = () => [...(window.fbq?.queue ?? [])].map(args => Array.from(args))
-  return { window, localStorage, events, calls }
+  return { window, localStorage, events, calls, placement, elements }
 }
 
 test('Meta stays off until consent, then sends one page and one product view', () => {
@@ -75,4 +77,25 @@ test('Revoking consent stops Meta and a renewed consent grants it without reinit
  assert.ok(!page.calls().some(a=>a[1]==='InitiateCheckout'));
  page.window.tlMetaCheckoutReady('habit-goal-tracker');assert.equal(page.calls().filter(a=>a[1]==='InitiateCheckout').length,1);
  assert.equal(page.calls().filter(a=>a[0]==='init').length,1);
+});
+
+test('Checkout preferences stay below payment and neither choice blocks checkout', () => {
+  for (const route of ['/checkout', '/habit-goal-tracker/checkout', '/fitness-tracker/checkout', '/budget-planner/checkout']) {
+    for (const choice of ['yes', 'no']) {
+      const page = visit(route, null);
+      assert.equal(page.placement.length, 1);
+      assert.equal(page.placement[0].selector, 'footer');
+      const bar = page.placement[0].element;
+      assert.ok(!bar.style.cssText.includes('position:fixed'));
+      assert.ok(!bar.innerHTML.includes('Meta Pixel'));
+      page.window.tlMetaCheckoutReady('bundle');
+      assert.equal(page.window.fbq, undefined);
+      bar.click({ target: { dataset: { choice } } });
+      assert.equal(page.localStorage.getItem('tl-consent-v2'), choice);
+      assert.equal(bar.removed, true);
+      assert.equal(page.calls().filter(a => a[1] === 'InitiateCheckout').length, choice === 'yes' ? 1 : 0);
+    }
+    assert.equal(visit(route, 'yes').placement.length, 0);
+    assert.equal(visit(route, 'no').placement.length, 0);
+  }
 });

@@ -54,5 +54,15 @@ window.addEventListener("storage",e=>{if(e.key==="tl-consent-v2")consentChanged(
 window.addEventListener("tl-consent-changed",consentChanged);
 window.addEventListener("pageshow",e=>{if(e.persisted)consentChanged()});
 presence();setInterval(presence,15000);
-if(!get(localStorage,"tl-consent-v2")&&path!=="/"){const bar=document.createElement("aside");bar.setAttribute("aria-label","Analytics preferences");bar.style.cssText="position:fixed;z-index:9999;bottom:12px;left:12px;right:12px;max-width:560px;margin:auto;padding:13px 16px;background:#fffefa;color:#263d32;border:1px solid #cbd9c7;border-radius:12px;box-shadow:0 8px 30px #182b1b22;font:13px/1.4 system-ui";bar.innerHTML='<p style="margin:0 0 8px">With your consent, Meta Pixel measures ad visits, product views and checkout starts. We also use optional site analytics. Shopping works either way. <a href="/privacy.html">Privacy</a></p><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" data-choice="no" style="border:1px solid #a8bda5;background:white;padding:7px 12px;border-radius:6px">Decline</button><button type="button" data-choice="yes" style="border:0;background:#263d32;color:white;padding:7px 12px;border-radius:6px">Accept tracking</button></div>';bar.addEventListener("click",e=>{const v=e.target.dataset.choice;if(v==="yes"||v==="no"){put(localStorage,"tl-consent-v2",v);bar.remove();window.dispatchEvent(new Event("tl-consent-changed"))}});bar.style.position="relative";bar.style.inset="auto";bar.style.margin="10px auto";bar.style.width="calc(100% - 32px)";bar.style.boxShadow="none";bar.style.zIndex="auto";const main=document.querySelector("main");if(main)main.before(bar);else document.body.append(bar);}
+if(!get(localStorage,"tl-consent-v2")&&path!=="/"){
+ const checkout=path==="/checkout"||path.endsWith("/checkout");
+ const bar=document.createElement("aside");
+ bar.setAttribute("aria-label","Cookie preferences");
+ bar.style.cssText="box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 16px;width:calc(100% - 32px);max-width:680px;margin:12px auto;padding:10px 14px;background:#fffefa;color:#405548;border:1px solid #dce5d7;border-radius:10px;font:13px/1.5 system-ui,sans-serif";
+ bar.innerHTML='<p style="flex:1 1 240px;margin:0">We use optional cookies for analytics and advertising measurement. <a href="/privacy.html" style="color:inherit;text-decoration:underline">Learn more</a>.</p><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center"><button type="button" data-choice="no" style="font:inherit;cursor:pointer;border:1px solid #a8bda5;background:#fffefa;color:#263d32;padding:7px 14px;border-radius:6px">Decline</button><button type="button" data-choice="yes" style="font:inherit;cursor:pointer;border:1px solid #a8bda5;background:#fffefa;color:#263d32;padding:7px 14px;border-radius:6px">Accept</button></div>';
+ bar.addEventListener("click",e=>{const v=e.target.dataset.choice;if(v==="yes"||v==="no"){put(localStorage,"tl-consent-v2",v);bar.remove();window.dispatchEvent(new Event("tl-consent-changed"))}});
+ // Keep the payment area completely unobstructed, including on mobile.
+ const anchor=document.querySelector(checkout?"footer":"main");
+ if(anchor)anchor.before(bar);else document.body.append(bar);
+}
 })();
