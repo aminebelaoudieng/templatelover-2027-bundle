@@ -26,6 +26,8 @@ export const server = http.createServer(async (req, res) => {
   if (/^\/checkout(?:\/|\/index\.html)?$/.test(pathname)) pathname = '/checkout/index.html'
   else if (/^\/(admin|order)(\/|$)/.test(pathname)) pathname = '/index.html'
   if (pathname === '/products') pathname = '/products/index.html'
+  const postPurchasePage = /^\/(thank-you|payment-pending|payment-review|access)(?:\/|\/index\.html)?$/.exec(pathname)
+  if (postPurchasePage) pathname = `/${postPurchasePage[1]}/index.html`
   const plannerPage = /^\/(habit-goal-tracker|fitness-tracker|budget-planner)(\/checkout)?(?:\/|\.html)?$/.exec(pathname)
   if (plannerPage) pathname = `/${plannerPage[1]}${plannerPage[2] || ''}/index.html`
   if (pathname.split('/').some(part => part.startsWith('.') || part === '..')) {

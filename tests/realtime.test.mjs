@@ -17,6 +17,18 @@ test('live presence, consent event validation, offer settings, webhook and sessi
  try{
   let health;for(let i=0;i<50;i++){try{health=await fetch(origin+'/healthz');break}catch{await new Promise(r=>setTimeout(r,100))}}
   assert.equal(health?.status,200)
+  for (const [route, title] of [['thank-you','Thank you for your purchase!'],['payment-pending','Your payment is pending'],['payment-review','Your payment is under review'],['access','Access your planners']]) {
+    for (const suffix of ['', '/', '/index.html']) {
+      const response = await fetch(origin+'/'+route+suffix+'?transaction=UNVERIFIED');
+      assert.equal(response.status,200);
+      assert.match(response.headers.get('content-type'), /text\/html/);
+      const html = await response.text();
+      assert.ok(html.includes(title));
+      assert.ok(html.includes('https://consumer.hotmart.com/'));
+      assert.ok(html.includes('noindex,nofollow'));
+      assert.ok(!html.includes('UNVERIFIED'));
+    }
+  }
   assert.equal((await call('/admin/realtime')).status,401)
   assert.equal((await call('/admin/offers')).status,401)
   const defaults=(await call('/offers').then(r=>r.json())).offers
