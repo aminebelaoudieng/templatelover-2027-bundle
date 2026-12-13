@@ -99,3 +99,24 @@ test('Checkout preferences stay below payment and neither choice blocks checkout
     assert.equal(visit(route, 'no').placement.length, 0);
   }
 });
+
+test('Product and catalogue preferences float at the bottom without shifting the hero', () => {
+  for (const route of ['/products','/habit-goal-tracker','/fitness-tracker','/budget-planner']) {
+    for (const choice of ['yes','no']) {
+      const page=visit(route,null);
+      assert.equal(page.placement.length,1);
+      assert.equal(page.placement[0].selector,'body');
+      const bar=page.placement[0].element;
+      assert.ok(bar.style.cssText.includes('position:fixed'));
+      assert.ok(bar.style.cssText.includes('bottom:calc('));
+      assert.equal(page.window.fbq,undefined);
+      if(route!=='/products')assert.ok(page.elements.some(e=>e.tag==='style'&&e.textContent.includes('body:has(.sticky)')));
+      bar.click({target:{dataset:{choice}}});
+      assert.equal(bar.removed,true);
+      assert.equal(page.localStorage.getItem('tl-consent-v2'),choice);
+      assert.equal(!!page.window.fbq,choice==='yes');
+    }
+    assert.equal(visit(route,'yes').placement.length,0);
+    assert.equal(visit(route,'no').placement.length,0);
+  }
+});

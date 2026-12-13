@@ -58,11 +58,18 @@ if(!get(localStorage,"tl-consent-v2")&&path!=="/"){
  const checkout=path==="/checkout"||path.endsWith("/checkout");
  const bar=document.createElement("aside");
  bar.setAttribute("aria-label","Cookie preferences");
- bar.style.cssText="box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 16px;width:calc(100% - 32px);max-width:680px;margin:12px auto;padding:10px 14px;background:#fffefa;color:#405548;border:1px solid #dce5d7;border-radius:10px;font:13px/1.5 system-ui,sans-serif";
- bar.innerHTML='<p style="flex:1 1 240px;margin:0">We use optional cookies for analytics and advertising measurement. <a href="/privacy.html" style="color:inherit;text-decoration:underline">Learn more</a>.</p><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center"><button type="button" data-choice="no" style="font:inherit;cursor:pointer;border:1px solid #a8bda5;background:#fffefa;color:#263d32;padding:7px 14px;border-radius:6px">Decline</button><button type="button" data-choice="yes" style="font:inherit;cursor:pointer;border:1px solid #a8bda5;background:#fffefa;color:#263d32;padding:7px 14px;border-radius:6px">Accept</button></div>';
+ bar.id="tl-cookie-preferences";
+ bar.style.cssText="box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;width:calc(100% - 32px);max-width:680px;margin:12px auto;padding:12px 16px;background:#fffefa;color:#405548;border:1px solid #dce5d7;border-radius:12px;font:13px/1.5 system-ui,sans-serif";
+ if(!checkout){
+  bar.style.cssText+=";position:fixed;z-index:20;right:16px;bottom:calc(16px + env(safe-area-inset-bottom, 0px));margin:0;max-width:390px;box-shadow:0 8px 30px #263d3226";
+  const style=document.createElement("style");
+  style.textContent="@media(max-width:760px){#tl-cookie-preferences{right:12px!important;width:calc(100% - 24px)!important;max-width:390px!important}"+(products[path]?"body:has(.sticky) #tl-cookie-preferences{bottom:calc(86px + env(safe-area-inset-bottom, 0px))!important}":"")+"}body:has(dialog[open]) #tl-cookie-preferences{visibility:hidden}#tl-cookie-preferences button:focus-visible{outline:2px solid #263d32;outline-offset:3px}";
+  document.head.append(style);
+ }
+ bar.innerHTML='<p style="flex:1 1 220px;margin:0"><strong style="display:block;font-size:14px;color:#263d32;margin-bottom:3px">Cookie preferences</strong>We use optional cookies for analytics and advertising. <a href="/privacy.html" style="color:inherit;text-decoration:underline">Learn more</a>.</p><div style="display:flex;gap:8px;width:100%;justify-content:flex-end"><button type="button" data-choice="no" style="flex:1;max-width:130px;font:inherit;cursor:pointer;border:1px solid #a8bda5;background:#fffefa;color:#263d32;padding:9px 14px;border-radius:8px">Decline</button><button type="button" data-choice="yes" style="flex:1;max-width:130px;font:inherit;cursor:pointer;border:1px solid #a8bda5;background:#fffefa;color:#263d32;padding:9px 14px;border-radius:8px">Accept</button></div>';
  bar.addEventListener("click",e=>{const v=e.target.dataset.choice;if(v==="yes"||v==="no"){put(localStorage,"tl-consent-v2",v);bar.remove();window.dispatchEvent(new Event("tl-consent-changed"))}});
  // Keep the payment area completely unobstructed, including on mobile.
- const anchor=document.querySelector(checkout?"footer":"main");
+ const anchor=checkout?document.querySelector("footer"):null;
  if(anchor)anchor.before(bar);else document.body.append(bar);
 }
 })();
