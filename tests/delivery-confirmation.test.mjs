@@ -29,6 +29,7 @@ test('pending redirects immediately on verified payment but not on a failed paym
 test('confirmation polls the matching checkout and reveals the download only after approval',async()=>{
  const p=await page('/thank-you',[order('pending')]);
  assert.equal(p.nodes.get('payment-confirmed-icon').hidden,true);
+ assert.equal(p.nodes.get('delivery-check').hidden,false);
  assert.match(p.nodes.get('delivery-message').textContent,/being processed/);
  const download='/api/commerce/hotmart/download/'+ref;
  await p.change([order('paid',download)]);
@@ -36,9 +37,11 @@ test('confirmation polls the matching checkout and reveals the download only aft
  assert.equal(p.nodes.get('spinner').hidden,true);
  assert.equal(p.nodes.get('delivery-results').children[0].children[1].href,download);
  assert.equal(p.nodes.get('delivery-results').children[0].children[1].className,'button download-button');
+ assert.equal(p.nodes.get('delivery-check').hidden,true);
  assert.match(p.nodes.get('delivery-intro').textContent,/using the access instructions sent to your email/);
  assert.equal(p.urls[0],'/api/commerce/hotmart/status?ref='+ref);
  await p.change([order('refunded')]);assert.equal(p.nodes.get('payment-confirmed-icon').hidden,true);
+ assert.equal(p.nodes.get('delivery-check').hidden,false);
  assert.equal(p.nodes.get('delivery-results').children[0].children.length,1);
 });
 test('confirmation does not present an older purchase when the checkout reference is missing or different',async()=>{
@@ -47,4 +50,22 @@ test('confirmation does not present an older purchase when the checkout referenc
   assert.equal(p.nodes.get('payment-confirmed-icon').hidden,true);
   assert.equal(p.nodes.get('delivery-results').children.length,0);
  }
+});
+
+test('My purchases lists multiple distinct downloads and keeps verification for unfinished purchases',async()=>{
+ const a=order('paid','/api/commerce/hotmart/download/'+ref);
+ const b={...order('paid','/api/commerce/hotmart/download/'+other,other),product:'fitness-tracker'};
+ const p=await page('/access',[a,b]);
+ assert.equal(p.urls[0],'/api/commerce/hotmart/status');
+ assert.equal(p.nodes.get('delivery-results').children.length,2);
+ assert.equal(p.nodes.get('delivery-results').children[0].children[1].href,a.download);
+ assert.equal(p.nodes.get('delivery-results').children[1].children[1].href,b.download);
+ assert.equal(p.nodes.get('delivery-check').hidden,true);
+ assert.match(p.nodes.get('delivery-message').textContent,/2 planners/);
+ await p.change([a,{...b,status:'pending',download:null}]);
+ assert.equal(p.nodes.get('delivery-check').hidden,false);
+ assert.equal(p.nodes.get('delivery-results').children[1].children[1].textContent,'Awaiting payment confirmation.');
+ await p.change([a,{...b,status:'awaiting',download:null}]);
+ assert.equal(p.nodes.get('delivery-results').children.length,1);
+ assert.equal(p.nodes.get('delivery-check').hidden,false);
 });

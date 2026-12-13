@@ -29,7 +29,7 @@ test('live presence, consent event validation, offer settings, webhook and sessi
       if (route === 'thank-you' || route === 'payment-pending') {
         assert.ok(!html.includes('https://consumer.hotmart.com/'));
         assert.ok(html.includes('id="delivery-check"'));
-        assert.ok(html.includes('v=confirmation-3'));
+        assert.ok(html.includes('v=confirmation-4'));
       } else assert.ok(html.includes('https://consumer.hotmart.com/'));
       if (route === 'thank-you') {
         assert.ok(html.includes('your planner download link will appear here'));

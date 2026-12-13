@@ -2,7 +2,7 @@
 const panel=document.getElementById("delivery-panel"),list=document.getElementById("delivery-results"),message=document.getElementById("delivery-message"),check=document.getElementById("delivery-check");
 if(!panel||!list||!message||!check)return;
 const names={"habit-goal-tracker":"Habit & Goal Tracker","fitness-tracker":"Weight Loss & Fitness Tracker","budget-planner":"Monthly Budget Planner",bundle:"2027 Life Reset Bundle"};
-const pending=location.pathname.startsWith("/payment-pending"),thanks=location.pathname.startsWith("/thank-you"),confirmation=pending||thanks;
+const pending=location.pathname.startsWith("/payment-pending"),thanks=location.pathname.startsWith("/thank-you"),access=location.pathname.startsWith("/access"),confirmation=pending||thanks;
 let ref="",timer=null,transition=null,busy=false,tries=0,leaving=false,terminal=false;
 try{if(!location.pathname.startsWith("/access"))ref=sessionStorage.getItem("tl-delivery-ref")||""}catch{}
 if(!/^tl_[a-f0-9]{40}$/.test(ref))ref="";
@@ -39,6 +39,9 @@ async function refresh(){
   // Without a reference, never mistake an earlier purchase in this browser for this checkout.
   const rows=confirmation?(ref?all.filter(x=>x.ref===ref):[]):all;
   const awaiting=rows.some(x=>["awaiting","pending"].includes(x.status)),paid=rows.some(x=>x.status==="paid"),ready=rows.some(validDownload);
+  const readyCount=rows.filter(validDownload).length;
+  // Hide the verification action only when the relevant download(s) are actually available.
+  check.hidden=!!data.enabled&&((thanks&&ready&&!awaiting)||(access&&ready&&!awaiting&&!rows.some(x=>x.status==="paid"&&!validDownload(x))));
   terminal=rows.some(x=>failedStatuses.includes(x.status))&&!awaiting&&!paid;
   if(pending){
    list.replaceChildren();
@@ -46,11 +49,12 @@ async function refresh(){
    if(terminal){stopTransition();if(spinner)spinner.hidden=true;message.textContent="This payment could not be confirmed. Check your email for the payment status."}
    else {if(spinner)spinner.hidden=false;message.textContent="Waiting for payment confirmation.";scheduleTransition()}
   }else{
-   draw(rows);
+   draw(access?rows.filter(x=>x.status!=="awaiting"):rows);
    if(spinner)spinner.hidden=!(awaiting||(thanks&&paid&&!ready));
    if(confirmedIcon)confirmedIcon.hidden=!(paid&&!awaiting);
    if(!data.enabled){message.textContent="Access your purchase using the email from Hotmart."}
-   else if(!rows.length){message.textContent="We couldn't link this purchase in this tab. Check your Hotmart email or account."}
+   else if(!rows.length){message.textContent=access?"No purchases found in this browser. Check your Hotmart email or account.":"We couldn't link this purchase in this tab. Check your Hotmart email or account."}
+   else if(access&&ready){message.textContent=readyCount===1?"1 planner ready to download.":readyCount+" planners ready to download.";if(awaiting)message.textContent+=" Other payments may still be processing.";}
    else if(paid&&!awaiting){
     message.textContent=ready?"Payment confirmed. Your planner is ready!":"Payment confirmed. We're checking your download link. You can also use your Hotmart email.";
     if(intro)intro.textContent="Download your planner below when available, or access your purchase through your Hotmart account using the access instructions sent to your email.";
@@ -58,11 +62,11 @@ async function refresh(){
     message.textContent=thanks?"Your payment is being processed. We're preparing your download link.":"Waiting for payment confirmation. You can leave this page and check your email later.";
    }else{message.textContent=terminal?"This purchase is not available for download. Check your email for the payment status.":"Your purchase status is shown below."}
   }
-  keep=!!data.enabled&&!terminal&&(awaiting||(thanks&&paid&&!ready)||(thanks&&ref&&!rows.length))&&++tries<40;
+  keep=!!data.enabled&&!terminal&&(awaiting||((thanks||access)&&rows.some(x=>x.status==="paid"&&!validDownload(x)))||(thanks&&ref&&!rows.length))&&++tries<40;
   if(!keep&&thanks&&spinner)spinner.hidden=true;
  }catch{
   if(leaving)return;
-  list.replaceChildren();message.textContent="We could not check your payment. Try again or check your Hotmart email.";
+  check.hidden=false;list.replaceChildren();message.textContent="We could not check your payment. Try again or check your Hotmart email.";
   keep=confirmation&&!terminal&&!!ref&&++tries<40;
   if(!keep&&thanks&&spinner)spinner.hidden=true;
  }finally{busy=false;check.disabled=false;check.textContent="Check my purchase";if(keep&&!leaving)timer=setTimeout(refresh,3000)}
