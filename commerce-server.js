@@ -101,7 +101,7 @@ function realtimeReport(req){
  const recent=d.prepare('SELECT '+columns+' FROM tl_traffic WHERE created_at>=? ORDER BY created_at DESC,rowid DESC LIMIT 100').all(activitySince);
  const purchases=d.prepare("SELECT transaction_id,product,status,amount,currency,source,updated_at FROM tl_hotmart_orders WHERE updated_at>=? ORDER BY updated_at DESC LIMIT 50").all(activitySince);
  const journey=p?d.prepare('SELECT '+columns+' FROM tl_traffic WHERE substr(session_hash,1,16)=? AND created_at>=? ORDER BY created_at DESC,rowid DESC LIMIT 100').all(p,activitySince):[];
- return {now,windowSeconds:presenceWindow/1000,activityWindowMinutes:60,active,checkout:pages.filter(r=>r.page.endsWith('/checkout')).reduce((a,r)=>a+r.count,0),pages,sources,sessions,recent,purchases,journey,visitor:p,webhookConfigured:!!hotmartToken};
+ return {now,audience:liveAudienceReport(now),windowSeconds:presenceWindow/1000,activityWindowMinutes:60,active,checkout:pages.filter(r=>r.page.endsWith('/checkout')).reduce((a,r)=>a+r.count,0),pages,sources,sessions,recent,purchases,journey,visitor:p,webhookConfigured:!!hotmartToken};
 }
 
 const deliveryFiles={"habit-goal-tracker":"TemplateLover-Habit-Goal-Tracker-Access-Guide.pdf","fitness-tracker":"TemplateLover-Weight-Loss-Fitness-Tracker-Access-Guide.pdf","budget-planner":"TemplateLover-Monthly-Budget-Planner-Access-Guide.pdf","bundle":"TemplateLover-2027-Life-Reset-Bundle-Access-Guide.pdf"};
@@ -180,14 +180,17 @@ async function readWebhook(req){
  }catch(e){d.exec('ROLLBACK');throw e}
 }
 // Aggregate server-side page requests. No visitor identifier or request metadata is persisted.
-const audienceInterval=300000, audienceRetention=90*86400000;
+const audienceInterval=300000, audienceRetention=90*86400000, liveAudienceInterval=5000;
+let liveAudiencePrunedMinute=-1;
 let audiencePrunedDay=-1;
 function audienceDatabase(){
  const d=database();
- d.exec("CREATE TABLE IF NOT EXISTS tl_audience_counts(bucket INTEGER NOT NULL,page TEXT NOT NULL,requests INTEGER NOT NULL,PRIMARY KEY(bucket,page))");
+ d.exec("CREATE TABLE IF NOT EXISTS tl_audience_counts(bucket INTEGER NOT NULL,page TEXT NOT NULL,requests INTEGER NOT NULL,PRIMARY KEY(bucket,page)); CREATE TABLE IF NOT EXISTS tl_audience_live(bucket INTEGER NOT NULL,page TEXT NOT NULL,requests INTEGER NOT NULL,PRIMARY KEY(bucket,page))");
  return d;
 }
 function pruneAudience(d,now){
+ const minute=Math.floor(now/60000);
+ if(minute!==liveAudiencePrunedMinute){d.prepare('DELETE FROM tl_audience_live WHERE bucket<?').run(now-3600000);liveAudiencePrunedMinute=minute}
  const day=Math.floor(now/86400000);
  if(day!==audiencePrunedDay){d.prepare('DELETE FROM tl_audience_counts WHERE bucket<?').run(now-audienceRetention);audiencePrunedDay=day}
 }
@@ -202,7 +205,15 @@ export function countAudienceRequest(req,pathname){
  try{
   const now=Date.now(),d=audienceDatabase();pruneAudience(d,now);
   d.prepare('INSERT INTO tl_audience_counts(bucket,page,requests) VALUES(?,?,1) ON CONFLICT(bucket,page) DO UPDATE SET requests=requests+1').run(Math.floor(now/audienceInterval)*audienceInterval,page);
+  d.prepare('INSERT INTO tl_audience_live(bucket,page,requests) VALUES(?,?,1) ON CONFLICT(bucket,page) DO UPDATE SET requests=requests+1').run(Math.floor(now/liveAudienceInterval)*liveAudienceInterval,page);
  }catch{} // Analytics must never interrupt a customer request.
+}
+function liveAudienceReport(now){
+ const d=audienceDatabase();pruneAudience(d,now);
+ const bucket=Math.floor(now/liveAudienceInterval)*liveAudienceInterval,since=bucket-11*liveAudienceInterval;
+ const pages=d.prepare('SELECT page,SUM(requests) AS requests FROM tl_audience_live WHERE bucket>=? AND bucket<=? GROUP BY page ORDER BY requests DESC,page').all(since,bucket);
+ const recent=d.prepare('SELECT bucket,page,requests FROM tl_audience_live WHERE bucket>=? AND bucket<=? ORDER BY bucket DESC,page LIMIT 30').all(since,bucket);
+ return {windowSeconds:60,bucketSeconds:5,requests:pages.reduce((n,r)=>n+r.requests,0),checkoutRequests:pages.filter(r=>r.page.endsWith('/checkout')).reduce((n,r)=>n+r.requests,0),pages,recent};
 }
 function audienceReport(req){
  const q=new URL(req.url,'http://localhost').searchParams,range=['1h','24h','7d','30d','90d'].includes(q.get('range'))?q.get('range'):'24h';

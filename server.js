@@ -21,6 +21,7 @@ export const server = http.createServer(async (req, res) => {
   if (pathname === '/healthz' && req.method === 'GET') { const h=commerceHealth(); res.writeHead(h.ok?200:503, {'Content-Type':'application/json','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'}).end(JSON.stringify({...h,routerRevision:'clean-products-v3'})); return }
   if (await handleCommerce(req,res,pathname)) return
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }).end(); return }
+  const audienceEligible = !/^\/(?:admin|order)(?:\/|$)/.test(pathname)
   const legacy = {'/admin.html':'/admin','/checkout.html':'/checkout','/order.html':'/order','/products.html':'/products','/products/index.html':'/products','/products/':'/products'}[pathname]
   if (legacy) { res.writeHead(308, { Location: legacy + new URL(req.url,'http://localhost').search, 'Cache-Control': 'no-store' }).end(); return }
   if (/^\/checkout(?:\/|\/index\.html)?$/.test(pathname)) pathname = '/checkout/index.html'
@@ -75,7 +76,7 @@ export const server = http.createServer(async (req, res) => {
   if (gzip) {headers['Content-Encoding']='gzip';delete headers['Content-Length']}
   if (pathname.startsWith('/images/')) headers['Cache-Control']='public, max-age=3600'
   if (/^\/assets\/tl-(?:checkout-v2|navigation-v1)\.js$/.test(pathname)) headers['Cache-Control']='public, max-age=3600'
-  if (req.method === 'GET' && extname(target) === '.html') res.once('finish', () => countAudienceRequest(req, pathname))
+  if (audienceEligible && req.method === 'GET' && extname(target) === '.html') res.once('finish', () => countAudienceRequest(req, pathname))
   res.writeHead(200, headers)
   if (req.method === 'HEAD') res.end()
   else if (gzip) pipeline(createReadStream(target),createGzip({level:4}),res,()=>{})

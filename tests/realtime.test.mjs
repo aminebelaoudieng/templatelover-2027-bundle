@@ -66,12 +66,20 @@ test('live presence, consent event validation, offer settings, webhook and sessi
   const login=await post('/admin/login',{email:'admin@example.com',password});assert.equal(login.status,200)
   const Cookie=login.headers.get('set-cookie').split(';')[0],auth={Cookie}
   const report=async(path)=>{const r=await call(path,{headers:auth});assert.equal(r.status,200);return r.json()}
+  const adminPage=await fetch(origin+'/admin/realtime',{headers:pageHeaders});assert.equal(adminPage.status,200);await adminPage.text();
+  const beforeConsent=await report('/admin/realtime');
+  assert.equal(beforeConsent.active,0);assert.equal(beforeConsent.sessions.length,0);
+  assert.equal(beforeConsent.audience.requests,5);assert.equal(beforeConsent.audience.checkoutRequests,2);
+  assert.equal(beforeConsent.audience.pages.find(x=>x.page==='/budget-planner').requests,1);
+  assert.ok(beforeConsent.audience.recent.length>0);
+  assert.ok(!JSON.stringify(beforeConsent.audience).includes('private@example.com'));
   const audience=await report('/admin/audience?range=1h');
   assert.equal(audience.requests,5);assert.equal(audience.checkoutRequests,2);
   assert.equal(audience.pages.find(x=>x.page==='/budget-planner').requests,1);
   assert.ok(!JSON.stringify(audience).includes('private@example.com'));
   const auditDb=new DatabaseSync(join(dir,'orders.sqlite'));
   assert.deepEqual(auditDb.prepare('PRAGMA table_info(tl_audience_counts)').all().map(x=>x.name),['bucket','page','requests']);
+  assert.deepEqual(auditDb.prepare('PRAGMA table_info(tl_audience_live)').all().map(x=>x.name),['bucket','page','requests']);
   auditDb.close();
 
   assert.equal((await post('/admin/offers',{offers:{...offers,bundle:offers['habit-goal-tracker']}},auth)).status,400)
